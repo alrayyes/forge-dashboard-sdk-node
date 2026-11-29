@@ -1,5 +1,17 @@
 # Changelog
 
+## [31.18.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v31.17.0...v31.18.0) (2026-11-29)
+
+
+### Features
+
+* **spec:** regenerate types from forge-dashboard openapi.yaml ([#576](https://github.com/alrayyes/forge-dashboard-sdk-node/issues/576)) ([07a6f51](https://github.com/alrayyes/forge-dashboard-sdk-node/commit/07a6f51dd719b4968470bc60f12d24966da7a3cb))
+
+
+### Bug Fixes
+
+* bump the npm-minor-patch group with 2 updates ([#573](https://github.com/alrayyes/forge-dashboard-sdk-node/issues/573)) ([98891e4](https://github.com/alrayyes/forge-dashboard-sdk-node/commit/98891e4523d60141af6f883d17afb11349198c64))
+
 ## [31.17.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v31.16.0...v31.17.0) (2026-11-27)
 
 
