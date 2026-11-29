@@ -2313,8 +2313,9 @@ export interface paths {
          *     that user's webhook secret. Every delivery GitHub can send for a
          *     repository webhook (a new pull request, a closed issue, a status or
          *     check-run update, even the `ping` event GitHub sends when the
-         *     webhook is first created) means the same thing here — something
-         *     changed, refresh — so nothing about the payload itself is parsed.
+         *     webhook is first created) refreshes the repository it names, except
+         *     one whose signed body shows nothing on the board can have changed
+         *     (a push to a branch nothing shown uses, say; see docs/webhooks.md).
          */
         post: operations["receiveGitHubWebhook"];
         delete?: never;
@@ -2338,9 +2339,9 @@ export interface paths {
          *     once the request's signature header is verified against that
          *     user's webhook secret — `X-Forgejo-Signature` on a webhook set up
          *     with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-         *     legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-         *     delivery means the same thing here — something changed, refresh —
-         *     so nothing about the payload itself is parsed.
+         *     legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+         *     delivery refreshes the repository it names, except a release, which
+         *     no Forgejo row shows (see docs/webhooks.md).
          */
         post: operations["receiveForgejoWebhook"];
         delete?: never;
@@ -9878,7 +9879,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signature verified; a refresh was triggered. */
+            /** @description Signature verified; a refresh was triggered unless nothing shown can have changed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -9920,7 +9921,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signature verified; a refresh was triggered. */
+            /** @description Signature verified; a refresh was triggered unless nothing shown can have changed. */
             204: {
                 headers: {
                     [name: string]: unknown;
