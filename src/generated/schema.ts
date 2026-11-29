@@ -389,7 +389,8 @@ export interface paths {
          *     `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
          *     made with a `clientId` and `instanceUrl` is that link's instance,
          *     omitting `clientId` reuses the stored one. It is never reused for
-         *     another instance.
+         *     another instance. `returnTo` says which page the callback sends the
+         *     browser back to (`SignInReturnTo`).
          */
         post: operations["startForgejoConnection"];
         /**
@@ -418,12 +419,23 @@ export interface paths {
          * Forgejo's redirect back after consent
          * @description Checks `state` (single use, ten minutes), exchanges `code` with the
          *     PKCE verifier, stores the token pair encrypted, and redirects the
-         *     browser to `/setup`. A new link replaces any earlier one, together with
-         *     its client ID and the saved instance and account name, in one write.
-         *     Anything that goes wrong stores nothing and
-         *     redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
-         *     in a browser tab, and a JSON body would be a dead end. The forge's own
-         *     error text is never echoed.
+         *     browser to the page the sign-in was started from. A new link replaces
+         *     any earlier one, together with its client ID and the saved instance and
+         *     account name, in one write. Anything that goes wrong stores nothing and
+         *     redirects there with an error code: the person is in a browser tab, and
+         *     a JSON body would be a dead end. The forge's own error text is never
+         *     echoed.
+         *
+         *     Where the browser goes was fixed when the sign-in started
+         *     (`returnTo`), held by the server with `state`; nothing in this request
+         *     can change it. A sign-in started for `setup` goes to `/setup`, or
+         *     `/setup?error=<code>`. One started for `settings` goes to
+         *     `/settings.html#connections`, or
+         *     `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
+         *     `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+         *     included. When `state` is missing, unknown, used or older than ten
+         *     minutes (or the server restarted since), the browser goes to
+         *     `/setup?error=<code>`, wherever the sign-in was started.
          */
         get: operations["finishForgejoConnection"];
         put?: never;
@@ -455,7 +467,9 @@ export interface paths {
          *     the new one, so an attempt that is denied, abandoned or fails changes
          *     nothing here. Needs `GITHUB_APP_CLIENT_ID` and
          *     `GITHUB_APP_CLIENT_SECRET` on the server; see
-         *     `SettingsResponse.githubOAuthConfigured`.
+         *     `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+         *     the callback sends the browser back to (`SignInReturnTo`). The body is
+         *     optional.
          */
         post: operations["startGitHubConnection"];
         /**
@@ -484,9 +498,20 @@ export interface paths {
          * GitHub's redirect back after consent
          * @description Checks `state` (single use, ten minutes), exchanges `code` with the
          *     PKCE verifier, reads the account's login, stores the token pair
-         *     encrypted, and redirects the browser to `/setup`. Anything that goes
-         *     wrong stores nothing and redirects to `/setup?error=<code>`
-         *     (`SetupErrorCode`).
+         *     encrypted, and redirects the browser to the page the sign-in was
+         *     started from. Anything that goes wrong stores nothing and redirects
+         *     there with an error code.
+         *
+         *     Where the browser goes was fixed when the sign-in started
+         *     (`returnTo`), held by the server with `state`; nothing in this request
+         *     can change it. A sign-in started for `setup` goes to `/setup`, or
+         *     `/setup?error=<code>`. One started for `settings` goes to
+         *     `/settings.html#connections`, or
+         *     `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
+         *     `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+         *     included. When `state` is missing, unknown, used or older than ten
+         *     minutes (or the server restarted since), the browser goes to
+         *     `/setup?error=<code>`, wherever the sign-in was started.
          */
         get: operations["finishGitHubConnection"];
         put?: never;
@@ -512,7 +537,9 @@ export interface paths {
          *     ID is stored as an installation only when it is in the connected
          *     user's own `GET /user/installations`, read with the linked account's
          *     token. Otherwise nothing is stored. Redirects to `/setup`, with
-         *     `?error=<code>` when nothing was stored. An owner who may not install
+         *     `?error=<code>` when nothing was stored, also when the install was
+         *     started from Settings: this redirect carries no `state` that
+         *     `returnTo` could be held with. An owner who may not install
          *     the App sends a request to the organisation's owners instead, and
          *     GitHub then sends the browser here with `setup_action=request` and no
          *     `installation_id`: that redirects to `/setup?install=requested`.
@@ -2747,6 +2774,7 @@ export interface components {
              * @example https://git.example.com
              */
             instanceUrl: string;
+            returnTo?: components["schemas"]["SignInReturnTo"];
             /**
              * @description The Client ID of a public OAuth client (Confidential client unticked,
              *     PKCE, no secret) the owner created on their own Forgejo. Required
@@ -2756,6 +2784,17 @@ export interface components {
              */
             clientId?: string;
         };
+        StartGitHubConnectionRequest: {
+            returnTo?: components["schemas"]["SignInReturnTo"];
+        };
+        /**
+         * @description The page a sign-in comes back to: `setup` is the first-login page
+         *     (`/setup`), `settings` is Settings, Connections
+         *     (`/settings.html#connections`). Omitted means `setup`. A name from this
+         *     list, never an address; any other value is refused with 400.
+         * @enum {string}
+         */
+        SignInReturnTo: "setup" | "settings";
         ConnectionAuthorizeResponse: {
             /** Format: uri */
             authorizeUrl: string;
@@ -2773,8 +2812,9 @@ export interface components {
         };
         /**
          * @description Why a sign-in or an install came back without storing anything, as the
-         *     `error` query of the redirect to `/setup`. A client treats a value it
-         *     doesn't know as a generic failure.
+         *     `error` query of the redirect to `/setup`, or to `/settings.html` for a
+         *     sign-in started there. A client treats a value it doesn't know as a
+         *     generic failure.
          */
         SetupErrorCode: string;
         SetupInstallation: {
@@ -6338,7 +6378,7 @@ export interface operations {
                     "application/json": components["schemas"]["ConnectionAuthorizeResponse"];
                 };
             };
-            /** @description The instance URL isn't a valid http(s) URL, or there is no `clientId`, no stored one for this instance and no server-configured client. */
+            /** @description The instance URL isn't a valid http(s) URL, `returnTo` isn't one of `SignInReturnTo`, or there is no `clientId`, no stored one for this instance and no server-configured client. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6398,7 +6438,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Linked, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. */
+            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. */
             303: {
                 headers: {
                     [name: string]: unknown;
@@ -6423,7 +6463,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartGitHubConnectionRequest"];
+            };
+        };
         responses: {
             /** @description Where to send the browser. */
             200: {
@@ -6434,7 +6478,7 @@ export interface operations {
                     "application/json": components["schemas"]["ConnectionAuthorizeResponse"];
                 };
             };
-            /** @description GitHub OAuth isn't configured on this server. */
+            /** @description GitHub OAuth isn't configured on this server, the body isn't JSON, or `returnTo` isn't one of `SignInReturnTo`. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6511,7 +6555,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Linked, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. */
+            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. */
             303: {
                 headers: {
                     [name: string]: unknown;
