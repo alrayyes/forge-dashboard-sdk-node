@@ -512,9 +512,18 @@ export interface paths {
          * GitHub's redirect back after consent
          * @description Checks `state` (single use, ten minutes), exchanges `code` with the
          *     PKCE verifier, reads the account's login, stores the token pair
-         *     encrypted, and redirects the browser to the page the sign-in was
-         *     started from. Anything that goes wrong stores nothing and redirects
-         *     there with an error code.
+         *     encrypted, saves the App's installations the account already has
+         *     (`GET /user/installations`), and redirects the browser to the page the
+         *     sign-in was started from. Anything that goes wrong before the tokens
+         *     are stored stores nothing and redirects there with an error code.
+         *
+         *     A suspended installation is saved as suspended, which reads skip. One
+         *     saved already keeps whether it is enabled, except that a suspended one
+         *     GitHub no longer lists as suspended is enabled again. When the
+         *     installations can't be listed or saved, the account stays linked and
+         *     the browser goes there with `installations_unavailable`; the next `GET
+         *     /api/v1/setup` that can list them saves them, unless the server has
+         *     restarted since.
          *
          *     Where the browser goes was fixed when the sign-in started
          *     (`returnTo`), held by the server with `state`; nothing in this request
@@ -586,6 +595,9 @@ export interface paths {
          *     `github.installations` is the signed-in GitHub account's own
          *     installations of the App, read live with its token; when GitHub can't
          *     be asked it is empty and `installationsUnavailable` is true.
+         *     It stores nothing, with one exception: after a sign-in that ended in
+         *     `installations_unavailable`, the first read that lists them saves them
+         *     before answering.
          *     Repository counts come from the last refresh of the board, and
          *     `refreshed` says whether one has finished since this process started,
          *     so zero before that means "not known yet", not "none". It is also
@@ -2563,7 +2575,7 @@ export interface components {
              * @description Whether this server has a GitHub App configured at all
              *     (server-wide GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY_BASE64 —
              *     not a saved setting). The Settings page uses this to
-             *     explain why githubAppInstallationId can't be saved when
+             *     explain why githubAppInstallationId can't be changed when
              *     it's false.
              */
             githubAppConfigured: boolean;
@@ -2736,8 +2748,8 @@ export interface components {
          *     the only way to update the username fields without having to
          *     resubmit a token you don't want to re-paste. githubAppInstallationId
          *     is different: a plain replace like githubUsername, not coalesced —
-         *     0 or omitted really does disconnect the App. Rejected (400) if
-         *     the server has no GitHub App configured (see
+         *     0 or omitted really does disconnect the App. A new ID is rejected
+         *     (400) if the server has no GitHub App configured (see
          *     SettingsResponse.githubAppConfigured). Theme isn't settable
          *     here at all — see PUT /api/v1/settings/theme.
          */
@@ -2747,8 +2759,8 @@ export interface components {
             /**
              * Format: int64
              * @description 0 means none. A negative or non-integer value is a 400 naming
-             *     this field, as is any value on a server with no GitHub App
-             *     configured.
+             *     this field, as is a value other than 0 or the saved one on a
+             *     server with no GitHub App configured.
              */
             githubAppInstallationId?: number;
             /**
@@ -2832,10 +2844,11 @@ export interface components {
             instanceUrl: string;
         };
         /**
-         * @description Why a sign-in or an install came back without storing anything, as the
+         * @description Why a sign-in or an install came back with something not stored, as the
          *     `error` query of the redirect to `/setup`, or to `/settings.html` for a
-         *     sign-in started there. A client treats a value it doesn't know as a
-         *     generic failure.
+         *     sign-in started there. Nothing was stored, except that a sign-in ending
+         *     in `installations_unavailable` did link the account. A client treats a
+         *     value it doesn't know as a generic failure.
          */
         SetupErrorCode: string;
         SetupInstallation: {
@@ -6459,7 +6472,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. */
+            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. */
             303: {
                 headers: {
                     [name: string]: unknown;
