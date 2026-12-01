@@ -593,8 +593,10 @@ export interface paths {
          *     which state a forge is in and whether Continue is enabled. Reads no
          *     secret: a Forgejo Client ID is public, tokens are never returned.
          *     `github.installations` is the signed-in GitHub account's own
-         *     installations of the App, read live with its token; when GitHub can't
-         *     be asked it is empty and `installationsUnavailable` is true.
+         *     installations of the App, read live with its token. When GitHub can't
+         *     be asked, `installationsUnavailable` is true and the list holds only
+         *     the installations this server has saved, as it last stored them. It is
+         *     empty without a linked account.
          *     It stores nothing, with one exception: after a sign-in that ended in
          *     `installations_unavailable`, the first read that lists them saves them
          *     before answering.
@@ -2854,9 +2856,20 @@ export interface components {
         SetupInstallation: {
             /** Format: int64 */
             id: number;
+            /**
+             * @description The account or organization the App is installed on. It can be
+             *     empty when `installationsUnavailable` is true, for an installation
+             *     saved without its account name.
+             */
             accountLogin: string;
-            /** @description Whether this installation is the one the board reads. */
+            /** @description Whether this server has saved the installation. */
             saved: boolean;
+            /**
+             * @description Whether GitHub has the installation suspended, as GitHub lists it
+             *     on this read. When `installationsUnavailable` is true, it is what
+             *     this server last stored.
+             */
+            suspended: boolean;
         };
         SetupGitHub: {
             /** @description Whether this server has the GitHub App's OAuth client. Without it nothing here can start. */
