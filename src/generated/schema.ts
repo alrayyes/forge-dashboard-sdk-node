@@ -2561,8 +2561,8 @@ export interface components {
             githubTokenSet: boolean;
             /**
              * Format: int64
-             * @description The installation ID of the alrayyes-automation GitHub App
-             *     this user has connected, or 0 if none. Not a
+             * @description The installation ID of the server's GitHub App that this user
+             *     has connected, or 0 if none. Not a
              *     secret — it's an opaque integer GitHub already shows the
              *     user on its own installation settings page — so, unlike
              *     githubTokenSet, this round-trips as a plain value. Takes
