@@ -2900,6 +2900,41 @@ export interface components {
             repositoryCount: number;
             /** @description Whether the last refresh reached the instance. True while there has been none. */
             reachable: boolean;
+            /**
+             * @description Null when no Forgejo per-repository choices are stored. Otherwise
+             *     some are, whether or not an account is linked.
+             */
+            choices: components["schemas"]["SetupForgejoChoices"] | null;
+        };
+        /**
+         * @description Something is stored about Forgejo repositories or their pull requests:
+         *     armed auto-merges, queued actions (finished ones included), ignored
+         *     repositories, branch auto-update, rebase-bot settings, hidden pull
+         *     requests or the times webhook deliveries arrived. Saving a Forgejo
+         *     address with another instance identity, from a sign-in or from
+         *     Settings, deletes all of it.
+         */
+        SetupForgejoChoices: {
+            /**
+             * @description The identity of the instance the choices belong to, or empty when
+             *     that isn't known, so that saving any address deletes them. To
+             *     compare an address with it, give the address its identity first:
+             *     lower-case the scheme and host, drop the default port (443 for
+             *     https, 80 for http), the query, the fragment, any user name and
+             *     password, and every trailing slash. The path stays as typed, case
+             *     and percent-encodings included, with one exception: if it holds a
+             *     space, a non-ASCII character, a backtick or any of
+             *     `" < > \ ^ { | }`, the whole path is percent-decoded and then
+             *     encoded again, leaving only ASCII letters, digits and
+             *     `- . _ ~ $ & + , / : ; = @` as they are. So `%7E` becomes `~`,
+             *     `%2F` becomes `/`, and `! ' ( ) * [ ]` are percent-encoded. In the
+             *     host name, a percent-encoded non-ASCII byte is always decoded, as
+             *     is the `%25` before an IPv6 zone. Nothing else is changed: dot
+             *     segments aren't resolved, a host name isn't converted to punycode,
+             *     and a trailing dot or an empty port's colon stays. Saving an empty
+             *     address deletes nothing.
+             */
+            instanceUrl: string;
         };
         SetupResponse: {
             github: components["schemas"]["SetupGitHub"];
