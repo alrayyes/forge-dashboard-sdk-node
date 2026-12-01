@@ -147,7 +147,12 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "deps=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD | grep -Eq '^(package\.json|bun\.lock)$'; then
+            exit 0
+          fi
+          # Captured first: in a pipe or an `if`, a failed diff reads as "nothing
+          # changed" and skips the audit.
+          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+          if grep -Eq '^(package\.json|bun\.lock)$' <<<"${files}"; then
             echo "deps=true" >> "$GITHUB_OUTPUT"
           else
             echo "deps=false" >> "$GITHUB_OUTPUT"
