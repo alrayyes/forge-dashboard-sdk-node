@@ -4112,7 +4112,7 @@ export interface components {
         };
         ProviderStatus: {
             /**
-             * @description The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service.
+             * @description The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service. A word the page sends that isn't listed here is reported as `minor`.
              * @enum {string}
              */
             indicator: "none" | "minor" | "major" | "critical";
