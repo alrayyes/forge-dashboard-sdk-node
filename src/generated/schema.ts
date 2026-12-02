@@ -5122,6 +5122,18 @@ export interface components {
              */
             settingsHiddenIssueCount?: number;
             /**
+             * @description The signed-in user's own `hideDependencyDashboard` setting, so a
+             *     client knows whether the Dependency Dashboard issue is left out of
+             *     `issues` without reading GET /api/v1/settings. Always present.
+             */
+            hideDependencyDashboard: boolean;
+            /**
+             * @description True when the signed-in user's ignored-titles list has at least
+             *     one pattern, whether or not a pattern matches anything. Always
+             *     present.
+             */
+            ignoredTitlesSet: boolean;
+            /**
              * @description False from process start until this viewer's first refresh has
              *     finished, whether it succeeded or failed; true from then on,
              *     including after later refreshes. Per viewer: another user's
