@@ -6281,6 +6281,26 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /**
+             * @description Two cases share this status; both answer the `Error` body and
+             *     differ only in `error`.
+             *
+             *     - `could not save settings`: nothing was saved.
+             *     - `settings saved, but the dashboard could not apply them yet; it
+             *       keeps whatever connection it had`: the settings were saved, but
+             *       the running sources could not be rebuilt from them, because the
+             *       saved settings couldn't be read back (a timeout, or a database
+             *       or decryption failure). The new configuration is not in effect,
+             *       so a client must not show it as such. Saving again retries.
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getSettingsSummary: {
