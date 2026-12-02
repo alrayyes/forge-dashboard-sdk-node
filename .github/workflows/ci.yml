@@ -22,6 +22,8 @@ jobs:
         with:
           bun-version: "1.4.3"
       - run: bun install --frozen-lockfile --ignore-scripts
+      - name: test the hook tool runner
+        run: ./scripts/test-hook-tool.sh
       - name: typecheck
         run: bun run typecheck
       - name: test

@@ -10,14 +10,15 @@
   bump, since a bot's bundled Bun may rewrite the lockfile format.
 - [lefthook](https://github.com/evilmartians/lefthook). `bun install` then
   `lefthook install` once, after cloning.
-- [gitleaks](https://github.com/gitleaks/gitleaks) on your `PATH`. The
+- [Docker](https://www.docker.com/), for gitleaks only: the hooks run it from the
+  image pinned in `.github/workflows/gitleaks.yml` through `scripts/hook-tool.sh`,
+  so nothing else is installed and the hook fails if Docker is missing. The
   `pre-commit` and `pre-push` hooks scan for secrets with it, and the
   `gitleaks` workflow runs the same scan in CI.
 
-Bun is the runtime here, not just the package manager -- there's no Docker
-wrapper the way this account's Go repos use one. A Node/Bun toolchain is
-already on any machine doing this language's work, so hooks and CI run it
-natively.
+Bun is the runtime here, not just the package manager. A Node/Bun toolchain is
+already on any machine doing this language's work, so hooks and CI run the
+project's own commands natively; Docker is needed for gitleaks alone.
 
 ## Building and testing
 
