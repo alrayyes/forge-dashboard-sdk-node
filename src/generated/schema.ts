@@ -4131,13 +4131,34 @@ export interface components {
              * @description When that failure or miss was recorded.
              */
             at: string;
-            /** @description How many refreshes in a row have failed or missed, this one included. It starts again after a full read that answers, and after a restart. */
+            /** @description How many refreshes in a row have failed or missed, this one included. It starts again after a full read that answers. A restart or a change of settings rebuilds the aggregator, which clears both the count and `failure` until the next failed refresh. */
             consecutive: number;
             /**
              * Format: date-time
              * @description About when the forge's rows were last read before this failure, worked out as `staleSince` is, with the same limits. Omitted for a forge never read.
              */
             lastReadAt?: string;
+            /**
+             * @description What was being asked. "listing": which repositories the forge has.
+             *     "querying": the repositories themselves. "refresh": the whole
+             *     refresh, when no single request is known, which is always so for
+             *     a "deadline" or a "skipped" pass.
+             * @enum {string}
+             */
+            request: "listing" | "querying" | "refresh";
+            /**
+             * @description For a request that got no response, how it came to none: "timeout"
+             *     (no answer in time), "dns" (the name did not resolve), "refused"
+             *     (nothing listening), "reset" (the connection was dropped), "tls"
+             *     (the secure handshake failed) or "resources" (this host ran out of
+             *     file handles, memory, buffers or local ports). Omitted when the
+             *     forge answered, when the failure is a "deadline" or a "skipped"
+             *     pass, and when none of these can be told. It is a class read from
+             *     the transport error, never the error's text, so it carries no
+             *     address or URL.
+             * @enum {string}
+             */
+            fault?: "timeout" | "dns" | "refused" | "reset" | "tls" | "resources";
         };
         /** @description One GitHub App installation that did not answer a refresh. */
         FailedInstallation: {
