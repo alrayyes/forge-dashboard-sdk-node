@@ -4093,6 +4093,24 @@ export interface components {
              *     data from 3 minutes ago".
              */
             staleSince?: string;
+            /**
+             * @description How many of the forge's repositories still show an earlier answer
+             *     (those whose own `staleSince` is set), while `staleSince` is set.
+             *     The rest were read since, by a webhook refresh. Omitted with
+             *     `staleSince`, so it never reads 0.
+             */
+            staleRepoCount?: number;
+            /**
+             * Format: date-time
+             * @description When anything of the forge last read fine: the newest of
+             *     `staleSince` and the last read of a single repository since, by a
+             *     webhook refresh. It is `staleSince` itself when no repository has
+             *     been read since. Set with `staleRepoCount`, and omitted with it.
+             *     With both a client can say "3 of 40 repositories are from 11:00,
+             *     the rest are current". Worked out from a repository's read, never
+             *     from an error.
+             */
+            freshestReadAt?: string;
             /** @description A human-readable explanation of the last failure, if reachable is false. Mapped from errorKind, not the raw underlying error text. Omitted when reachable. */
             error?: string;
             errorKind?: components["schemas"]["ForgeErrorKind"];
