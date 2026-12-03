@@ -256,10 +256,13 @@ export interface paths {
          * @description Replaces every field except a blank token, which means "keep
          *     whatever's already saved" rather than "clear it" — the only
          *     sensible behavior for a field the browser is never shown the
-         *     current value of. Saving triggers that user's dashboard to start
-         *     refreshing from the new configuration. The response holds what is
-         *     saved afterwards, as a following `GET /api/v1/settings` reports it,
-         *     so `githubAppInstallationId` can differ from the one sent.
+         *     current value of. The GitHub App installations are the other
+         *     exception: they change only when `githubAppInstallationId` differs
+         *     from `previousGithubAppInstallationId`. Saving triggers that user's
+         *     dashboard to start refreshing from the new configuration. The
+         *     response holds what is saved afterwards, as a following
+         *     `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+         *     differ from the one sent.
          */
         put: operations["putSettings"];
         post?: never;
@@ -2752,11 +2755,17 @@ export interface components {
          *     A blank `githubToken` or `forgejoToken` keeps whatever token is
          *     already saved for that forge rather than clearing it — this is
          *     the only way to update the username fields without having to
-         *     resubmit a token you don't want to re-paste. githubAppInstallationId
-         *     is different: not coalesced. 0 or omitted removes the installation
-         *     that SettingsResponse reports and no other, so with another enabled
-         *     one saved the response reports that next one. A new ID is rejected
-         *     (400) if the server has no GitHub App configured (see
+         *     resubmit a token you don't want to re-paste. A user can have several
+         *     GitHub App installations saved, and a client may not have read the
+         *     latest list, so a save says what it changes:
+         *     previousGithubAppInstallationId is the ID the client last saw saved,
+         *     and githubAppInstallationId the one it wants in its place. When the
+         *     two are equal, an omitted one counting as 0, no installation changes.
+         *     When they differ, the previous one is removed, if it is still saved,
+         *     and no other. Then the new one, unless it is 0 or already saved,
+         *     enabled or suspended, is added as the first. Sending the same save
+         *     again changes nothing more. Adding an installation is rejected (400)
+         *     if the server has no GitHub App configured (see
          *     SettingsResponse.githubAppConfigured). Theme isn't settable
          *     here at all — see PUT /api/v1/settings/theme.
          */
@@ -2765,11 +2774,23 @@ export interface components {
             githubUsername?: string;
             /**
              * Format: int64
-             * @description 0 removes the reported installation. A negative or non-integer
-             *     value is a 400 naming this field, as is a value other than 0 or the
-             *     saved one on a server with no GitHub App configured.
+             * @description The installation wanted in place of
+             *     previousGithubAppInstallationId, 0 or omitted for none. On its own
+             *     0 removes nothing. A negative or non-integer value is a 400 naming
+             *     this field, as is one that would add an installation on a server
+             *     with no GitHub App configured.
              */
             githubAppInstallationId?: number;
+            /**
+             * Format: int64
+             * @description The installation ID the client last saw saved, as
+             *     SettingsResponse.githubAppInstallationId reported it when the
+             *     client's value was set, 0 or omitted for none. It is the only
+             *     installation this save can remove, and only when
+             *     githubAppInstallationId differs from it. A negative or
+             *     non-integer value is a 400 naming this field.
+             */
+            previousGithubAppInstallationId?: number;
             /**
              * @description Required, once the save is merged with what is already stored,
              *     whenever a Forgejo token or username is set. That depends on
@@ -3225,9 +3246,11 @@ export interface components {
          *     cancelled reads as cancelled in that fold. GitHub says `cancelled`
          *     here too when cancelled runs are the only reason its rollup reads
          *     failed (no failed check, no held run, nothing running). Forgejo's does
-         *     when every failure status is a cancelled Actions job and nothing waits. `cancelled` is not failing (the failing filter and
-         *     the failed counts leave it out) and not a pass (merge rules that want a
-         *     pass still wait).
+         *     when every failure status is a cancelled Actions job and nothing
+         *     waits, and never says `success` while it counts a cancelled job.
+         *     `cancelled` is not failing (the failing filter and the failed counts
+         *     leave it out) and not a pass (merge rules that want a pass still
+         *     wait).
          * @enum {string}
          */
         CIStatus: "success" | "failure" | "pending" | "cancelled" | "none";
