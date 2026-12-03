@@ -527,8 +527,8 @@ export interface paths {
          *     GitHub no longer lists as suspended is enabled again. When the
          *     installations can't be listed or saved, the account stays linked and
          *     the browser goes there with `installations_unavailable`; the next `GET
-         *     /api/v1/setup` that can list them saves them, unless the server has
-         *     restarted since.
+         *     /api/v1/setup` that can list them saves them. After a server restart
+         *     that read saves only installations no earlier listing had.
          *
          *     Where the browser goes was fixed when the sign-in started
          *     (`returnTo`), held by the server with `state`; nothing in this request
@@ -602,9 +602,18 @@ export interface paths {
          *     be asked, `installationsUnavailable` is true and the list holds only
          *     the installations this server has saved, as it last stored them. It is
          *     empty without a linked account.
-         *     It stores nothing, with one exception: after a sign-in that ended in
-         *     `installations_unavailable`, the first read that lists them saves them
-         *     before answering.
+         *     Such a read can store installations before answering:
+         *
+         *     - A listed installation that no earlier listing had, and that was
+         *       never removed here, is saved as listed, a suspended one as
+         *       suspended, and the dashboard's sources are rebuilt. This is how one
+         *       an organization owner approved after the sign-in gets here. One
+         *       removed here stays removed, and the first listing a database ever
+         *       records saves nothing, since it can't tell a new installation from
+         *       one removed earlier.
+         *     - After a sign-in that ended in `installations_unavailable`, the first
+         *       read that lists them saves them all, as the sign-in would have.
+         *     - A saved installation takes the suspension GitHub lists for it.
          *     Repository counts come from the last refresh of the board, and
          *     `refreshed` says whether one has finished since this process started,
          *     so zero before that means "not known yet", not "none". It is also
@@ -4089,6 +4098,8 @@ export interface components {
             errorKind?: components["schemas"]["ForgeErrorKind"];
             /** @description The 5xx status the forge answered with, set only when errorKind is upstream_error. The forge is not shown as down until three fetches in a row have failed, whatever the cause, with the latest a 5xx; one failure among healthy ones changes nothing. */
             upstreamStatus?: number;
+            /** @description How the last refresh that asked or missed this forge failed. Present from the first such failure, including while the rows are still held and `reachable` is true. The next full read that answers removes it. A webhook refresh doesn't, since it says nothing about the full refresh, so it can be present on a forge that reads as reachable again. A refresh a person asked for that is still waiting, and a pass that doesn't ask the forge to save its rate limit, leave it as it was. Omitted otherwise. */
+            failure?: components["schemas"]["ForgeFailure"];
             /** @description Repositories with write access this forge reported. */
             repoCount: number;
             /** @description GitHub's GraphQL budget — a completely separate 5000/hour allowance from rateLimitREST, populated from the rateLimit block GitHub embeds in every GraphQL response. Never set for a forge with no GraphQL API (Forgejo). */
@@ -4104,6 +4115,29 @@ export interface components {
             /** @description The GitHub App installations that did not answer this refresh while the forge itself did (reachable is true). Each one's pull requests and issues keep the last rows read, and the other installations load as usual. Set only for GitHub, and only when more than one installation is read. Omitted when every installation answered. */
             failedInstallations?: components["schemas"]["FailedInstallation"][];
             capabilities: components["schemas"]["ForgeCapabilities"];
+        };
+        /** @description The facts about a forge's last failed or missed refresh. What kind of error it was is ForgeHealth.errorKind, once the forge is shown as down. */
+        ForgeFailure: {
+            /**
+             * @description "error": the read ended in a failure. "deadline": the forge had
+             *     not answered within the scheduled deadline of three minutes and the
+             *     read was given up. "skipped": an earlier read was still running past
+             *     that deadline, so the forge was not asked.
+             * @enum {string}
+             */
+            path: "error" | "deadline" | "skipped";
+            /**
+             * Format: date-time
+             * @description When that failure or miss was recorded.
+             */
+            at: string;
+            /** @description How many refreshes in a row have failed or missed, this one included. It starts again after a full read that answers, and after a restart. */
+            consecutive: number;
+            /**
+             * Format: date-time
+             * @description About when the forge's rows were last read before this failure, worked out as `staleSince` is, with the same limits. Omitted for a forge never read.
+             */
+            lastReadAt?: string;
         };
         /** @description One GitHub App installation that did not answer a refresh. */
         FailedInstallation: {
