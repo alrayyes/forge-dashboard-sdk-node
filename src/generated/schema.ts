@@ -3487,14 +3487,25 @@ export interface components {
              */
             completedAt?: string;
             /**
-             * @description Which attempt of its workflow run the job belongs to. Both
-             *     forges keep a run's id when it is retried, and Forgejo keeps the
-             *     job's id and page too, so this is what tells a retry's output
-             *     from the first attempt's. On GitHub it is absent for a check that
-             *     isn't an Actions job, and when neither the job's page address nor
-             *     the lookup of the commit's runs gives one.
+             * @description Which attempt of its workflow run the job belongs to, on a forge
+             *     that numbers attempts per run. GitHub does, and keeps a run's id
+             *     when it is retried, so this is what tells a retry's output from
+             *     the first attempt's. Jobs are grouped into runs by it, and a later
+             *     attempt replaces an earlier one. Absent on Forgejo (see
+             *     jobAttempt), and on GitHub for a check that isn't an Actions job
+             *     and when neither the job's page address nor the lookup of the
+             *     commit's runs gives one.
              */
             runAttempt?: number;
+            /**
+             * @description Which attempt of this job alone it is, on a forge that numbers
+             *     attempts per job. Forgejo does: a rerun bumps only the job asked
+             *     for and those that need it, and keeps their ids and pages, so this
+             *     is what tells a rerun's output from the first attempt's. It says
+             *     nothing about the run: jobs of one run can differ, and none
+             *     replaces another. Absent on other forges.
+             */
+            jobAttempt?: number;
             /**
              * @description The name of the step of a failed job that broke. Absent when
              *     the check isn't a job the token can read (a third-party check,
@@ -9576,9 +9587,10 @@ export interface operations {
                  */
                 finishedAt?: string;
                 /**
-                 * @description Matching a Check.runAttempt, 0 or left out where the forge doesn't
-                 *     number attempts. With `finishedAt` it names the run the kept output
-                 *     belongs to, so a rerun reads afresh.
+                 * @description Matching the check's Check.jobAttempt where the forge numbers
+                 *     attempts per job, and its Check.runAttempt otherwise, 0 or left out
+                 *     where it numbers neither. With `finishedAt` it names the run the
+                 *     kept output belongs to, so a rerun reads afresh.
                  */
                 attempt?: number;
                 /**
