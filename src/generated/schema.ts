@@ -4178,6 +4178,13 @@ export interface components {
              */
             fault?: "timeout" | "dns" | "refused" | "reset" | "tls" | "resources";
         };
+        /** @description What every forge failing together says about where the fault is (Dashboard.sharedFailure). Facts only, read from each forge's `failure` and never from error text. */
+        SharedFailure: {
+            /** @description True only when every forge's failure carries a signal, so the cause looks like this server's side. It says "looks", not "is": a shared timeout can still be a network path outside the host. */
+            looksLocal: boolean;
+            /** @description The distinct signals across the forges, in the order listed in the items. Empty when no forge's failure carries one. */
+            signals: ("deadline" | "timeout" | "dns" | "resources")[];
+        };
         /** @description One GitHub App installation that did not answer a refresh. */
         FailedInstallation: {
             /**
@@ -5324,6 +5331,8 @@ export interface components {
              */
             hiddenPullRequests?: number;
             forges: components["schemas"]["ForgeHealth"][];
+            /** @description Present only while every configured forge carries a `failure`, and those failures were recorded within three minutes of each other. It says whether that looks like this server's own fault (its network, DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works. The page words it; the server only reports the facts. */
+            sharedFailure?: components["schemas"]["SharedFailure"];
             pullRequests: components["schemas"]["PullRequest"][];
             issues: components["schemas"]["Issue"][];
             repos: components["schemas"]["RepoStatus"][];
