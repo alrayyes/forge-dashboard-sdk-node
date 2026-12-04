@@ -4420,10 +4420,28 @@ export interface components {
         };
         ForgeApiBudget: {
             forge: components["schemas"]["Forge"];
-            /** @description The forge's GraphQL budget as last reported; absent when it has none. */
+            /** @description The forge's request budgets as last reported, one entry per budget, named with the same tokens as `ForgeHealth.rateLimits`. Empty when the forge has no readable budget; nothing is guessed. */
+            rateLimits: components["schemas"]["RateLimitBudget"][];
+            /**
+             * @deprecated
+             * @description Deprecated: read the `graphql` entry of `rateLimits`. The forge's GraphQL budget as last reported; absent when it has none.
+             */
             rateLimitGraphQL?: components["schemas"]["RateLimit"];
-            /** @description The forge's REST budget as last reported; absent when not reported. */
+            /**
+             * @deprecated
+             * @description Deprecated: read the `rest` entry of `rateLimits`. The forge's REST budget as last reported; absent when not reported.
+             */
             rateLimitREST?: components["schemas"]["RateLimit"];
+        };
+        /** @description What one refresh of a GraphQL budget costs, in points. `unknown` means the backend has no cost for it yet, which is not a cost of zero. */
+        PollCost: {
+            /**
+             * @description Whether the backend knows the cost.
+             * @enum {string}
+             */
+            state: "known" | "unknown";
+            /** @description The points the most recent call was charged. Present only when `state` is `known`. */
+            points?: number;
         };
         /** @description One named request budget of a forge. The name is an identifier the page words, not display text. */
         RateLimitBudget: {
@@ -4446,6 +4464,8 @@ export interface components {
              * @description The forge's published rules for this budget. Omitted when the forge has none.
              */
             helpUrl?: string;
+            /** @description What one poll of this budget costs. Sent for the `graphql` budget only; a `rest` request is one point and carries none. */
+            pollCost?: components["schemas"]["PollCost"];
         };
         /** @description One of a forge API's own request budgets for the credential the last refresh used — see ForgeHealth.rateLimitGraphQL/rateLimitREST for which budget this is and when each is (or isn't) reported. */
         RateLimit: {
