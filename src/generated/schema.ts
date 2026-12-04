@@ -5671,15 +5671,16 @@ export interface components {
         };
         /**
          * @description Whether a workflow run on a pull request's head commit waits for
-         *     someone to approve it. "yes" and "no" are answers; "unknown" is no
-         *     answer (the forge's rollup was of an earlier commit, or was not
-         *     read), and a client must show it as neither waiting nor approved.
-         *     Always present. Forgejo has no such state and says "no". The server
-         *     sends no text: the client words it. `awaitingWorkflowApproval` is the
-         *     older boolean and reads false for "unknown".
+         *     someone to approve it. "waiting" and "not_waiting" are answers;
+         *     "unknown" is no answer (the forge's rollup was of an earlier commit,
+         *     or was not read), and a client must show it as neither waiting nor
+         *     approved. Always present. Forgejo has no such state and says
+         *     "not_waiting". The server sends no text: the client words it.
+         *     `awaitingWorkflowApproval` is the older boolean and reads false for
+         *     "unknown".
          * @enum {string}
          */
-        ApprovalWait: "yes" | "no" | "unknown";
+        ApprovalWait: "waiting" | "not_waiting" | "unknown";
         /**
          * @description "known" is an answer the forge gave. "unknown" is no answer, and must
          *     never be shown as zero.
