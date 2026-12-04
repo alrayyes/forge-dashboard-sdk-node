@@ -4626,6 +4626,15 @@ export interface components {
             awaitingWorkflowApproval: boolean;
             runAwaitingApproval: components["schemas"]["ApprovalWait"];
             /**
+             * @description True while `checks`, `ci` and `mergeStatus` were read before a
+             *     check delivery the server trusts said they moved, and the pull
+             *     request is being read again. Those values are not guessed from
+             *     the delivery; a client shouldn't present them as final. A fact
+             *     only; the client decides how to say it. Left out when false, and
+             *     ends when the read arrives or five minutes after the first delivery.
+             */
+            rechecking?: boolean;
+            /**
              * @description True while the forge has not yet listed every check of the head
              *     commit, so `checks` counts some of them and the rest will arrive:
              *     a client shouldn't present the counts as final. A fact only; the
