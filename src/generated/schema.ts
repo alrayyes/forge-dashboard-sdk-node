@@ -4341,6 +4341,8 @@ export interface components {
             dependabotCommands: boolean;
             /** @description Where the repository advisories come from. Open-ended, so a new source is not a breaking change; today `dependabot` and `osv`. A client keys its advisory wording (notice text, unreadable reasons) by this value, not by the forge's name, and says something neutral for a source it has no words for. */
             advisorySource: string;
+            /** @description The advisory source's name as a person reads it, such as `Dependabot` or `OSV`. A client names the source with it and needs no change for a new one. Empty when the server does not know the forge, which says nothing about its advisories: a client shows no source name and never reads it as no advisories. */
+            advisorySourceLabel: string;
             /** @description True when an `unknown` advisory answer is worth showing only if the row names a reason. Without one it usually means a repository with nothing to check. False when every `unknown` answer is a failure to read. */
             advisoryUnknownNeedsReason: boolean;
             /** @description True when the forge sends the signed-in user's permissions with each repo it lists, so a repo that arrives without them is the forge's omission and says nothing about the user's role. False when the dashboard finds out by trying the endpoint instead. */
