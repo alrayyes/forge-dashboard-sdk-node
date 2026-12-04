@@ -3993,11 +3993,11 @@ export interface components {
             settingsHiddenIssueCount: components["schemas"]["Dashboard"]["settingsHiddenIssueCount"];
             hideDependencyDashboard: components["schemas"]["Dashboard"]["hideDependencyDashboard"];
             ignoredTitlesSet: components["schemas"]["Dashboard"]["ignoredTitlesSet"];
-            navCounts: components["schemas"]["Dashboard"]["navCounts"];
+            navCounts: components["schemas"]["NavCounts"];
             repos: components["schemas"]["Dashboard"]["repos"];
             webhookOriginProblem?: components["schemas"]["Dashboard"]["webhookOriginProblem"];
             hiddenDrafts: components["schemas"]["Dashboard"]["hiddenDrafts"];
-            hiddenDraftsByPage: components["schemas"]["Dashboard"]["hiddenDraftsByPage"];
+            hiddenDraftsByPage: components["schemas"]["HiddenDraftCounts"];
             hiddenPullRequests: components["schemas"]["Dashboard"]["hiddenPullRequests"];
             autoMerged: components["schemas"]["Dashboard"]["autoMerged"];
             queuedActions: components["schemas"]["Dashboard"]["queuedActions"];
