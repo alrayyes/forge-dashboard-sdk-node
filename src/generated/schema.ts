@@ -3395,6 +3395,16 @@ export interface components {
             notStarted?: number;
         };
         /**
+         * @description Whether a check's log can be read now. "yes" is a log the forge serves
+         *     for it. "no" is one it doesn't: the check has no job to read (a legacy
+         *     commit status, a workflow held for approval), hasn't started, was
+         *     skipped, or runs on a forge that serves a log only once the job
+         *     finishes. "unknown" is the server not knowing, and must never be shown
+         *     as "no". A newer field, so a client treats a missing one as "unknown".
+         * @enum {string}
+         */
+        CheckLogAvailability: "yes" | "no" | "unknown";
+        /**
          * @description How far one job has got, as a fact. The page works out what to show
          *     from it and `conclusion`.
          *
@@ -3555,6 +3565,17 @@ export interface components {
              *     through GET /api/v1/checks/log.
              */
             excerpt?: string;
+            logAvailable?: components["schemas"]["CheckLogAvailability"];
+            /**
+             * @description Where to read a failed job's excerpt from, as a path on this API
+             *     (GET /api/v1/checks/log with `excerpt=true`, its parameters already
+             *     filled in). Present only for a failed or timed-out job whose list
+             *     doesn't carry the `excerpt` itself, so a client asks for it without
+             *     choosing by forge. Absent otherwise, which means there is nothing
+             *     to ask for, not that the excerpt is missing. A newer field, so a
+             *     client treats a missing one as absent.
+             */
+            excerptUrl?: string;
             /**
              * @description Set on a required check the base branch names that nothing on the
              *     head commit has reported: no job, no status. It is not a job. Its
