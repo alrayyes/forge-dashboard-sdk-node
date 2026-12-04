@@ -263,6 +263,17 @@ export interface paths {
          *     response holds what is saved afterwards, as a following
          *     `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
          *     differ from the one sent.
+         *
+         *     Saving a `forgejoUrl` that names another instance than the one the
+         *     Forgejo choices were made on deletes those choices: the repositories
+         *     ignored or set to auto-update, the armed auto-merges, the queued
+         *     actions, and the hidden pull requests and webhook deliveries kept per
+         *     repository. They are keyed by `owner/repo`, so they would otherwise
+         *     act on a same-named repository of the new instance. The delete and
+         *     the save are one transaction: a save that fails changes neither. The
+         *     same address in another spelling (case, a default port, a trailing
+         *     slash) keeps them, and so does a token refresh. GitHub's choices are
+         *     never touched.
          */
         put: operations["putSettings"];
         post?: never;
@@ -3920,6 +3931,14 @@ export interface components {
             state: "open" | "closed" | "merged";
             /** @description Who opened it. Null for a deleted account. */
             author: null | components["schemas"]["Person"];
+            /**
+             * @description The pull request's own web address on the forge, built here so the
+             *     page needs no forge's path segment. Absent when the server can't
+             *     tell where the forge's web UI lives (the board holds no item of
+             *     that forge yet): unknown, never a guess. A client then keeps the
+             *     address it already has.
+             */
+            url?: string;
         };
         CheckSubject: {
             /** @enum {string} */
@@ -4222,9 +4241,17 @@ export interface components {
             failure?: components["schemas"]["ForgeFailure"];
             /** @description Repositories with write access this forge reported. */
             repoCount: number;
-            /** @description GitHub's GraphQL budget — a completely separate 5000/hour allowance from rateLimitREST, populated from the rateLimit block GitHub embeds in every GraphQL response. Never set for a forge with no GraphQL API (Forgejo). */
+            /** @description The request budgets this forge reported on the last refresh, each named, so the page shows one entry per budget without knowing which forge has which. Omitted when none was reported. Replaces `rateLimitGraphQL` and `rateLimitREST`, which stay for now. */
+            rateLimits?: components["schemas"]["RateLimitBudget"][];
+            /**
+             * @deprecated
+             * @description Deprecated: read `rateLimits`. GitHub's GraphQL budget — a completely separate 5000/hour allowance from rateLimitREST, populated from the rateLimit block GitHub embeds in every GraphQL response. Never set for a forge with no GraphQL API (Forgejo).
+             */
             rateLimitGraphQL?: components["schemas"]["RateLimit"];
-            /** @description The forge's REST budget, from real X-RateLimit-* response headers. For GitHub, this is checkWebhooks and every write action (merge, update branch, comment, label) — a different 5000/hour allowance from rateLimitGraphQL, not a duplicate of it. Omitted on a poll that made no REST call at all (no webhook path configured). For Forgejo, or any forge reached through GenericSource, this is the only budget there is to report — GenericSource makes exclusively REST-style calls. */
+            /**
+             * @deprecated
+             * @description Deprecated: read `rateLimits`. The forge's REST budget, from real X-RateLimit-* response headers. For GitHub, this is checkWebhooks and every write action (merge, update branch, comment, label) — a different 5000/hour allowance from rateLimitGraphQL, not a duplicate of it. Omitted on a poll that made no REST call at all (no webhook path configured). For Forgejo, or any forge reached through GenericSource, this is the only budget there is to report — GenericSource makes exclusively REST-style calls.
+             */
             rateLimitREST?: components["schemas"]["RateLimit"];
             /** @description Why a "@dependabot" comment sent through this forge's credential would be refused. Dependabot only honours commands from a user with push access and ignores GitHub App accounts whatever permissions the App holds. Set only for GitHub when the connected credential is an App with no personal access token saved to send commands as. The Dependabot buttons lock with this text, auto-update-branch skips Dependabot pull requests, and the dependabot-action endpoint answers 409 with it. Omitted when commands work. */
             dependabotCommandsBlocked?: string;
@@ -4330,6 +4357,8 @@ export interface components {
             pullRequestPathSegment: string;
             /** @description The forge's name as a person reads it, such as `GitHub`. */
             label: string;
+            /** @description Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`. */
+            brandMark: string | null;
             /** @description The fixed public hosts an image embedded in the forge's text may come from, each matched by its exact name, over https on the default port. Empty means the forge's own saved instance. See `GET /api/v1/images`. */
             imageHosts: string[];
             /** @description Further fixed hosts that only avatars and repository logos load from. Empty when they live on the forge's own instance. */
@@ -4387,6 +4416,28 @@ export interface components {
             rateLimitGraphQL?: components["schemas"]["RateLimit"];
             /** @description The forge's REST budget as last reported; absent when not reported. */
             rateLimitREST?: components["schemas"]["RateLimit"];
+        };
+        /** @description One named request budget of a forge. The name is an identifier the page words, not display text. */
+        RateLimitBudget: {
+            /**
+             * @description Which budget this is.
+             * @enum {string}
+             */
+            name: "graphql" | "rest";
+            /** @description Requests allowed per window. */
+            limit: number;
+            /** @description Requests left in the current window. */
+            remaining: number;
+            /**
+             * Format: date-time
+             * @description When the window resets and remaining goes back to limit.
+             */
+            resetsAt: string;
+            /**
+             * Format: uri
+             * @description The forge's published rules for this budget. Omitted when the forge has none.
+             */
+            helpUrl?: string;
         };
         /** @description One of a forge API's own request budgets for the credential the last refresh used — see ForgeHealth.rateLimitGraphQL/rateLimitREST for which budget this is and when each is (or isn't) reported. */
         RateLimit: {
@@ -4740,6 +4791,18 @@ export interface components {
              *     know like an omitted one.
              */
             autoMergeHeldBy?: string;
+            /**
+             * @description Who manages auto-merge on this pull request, whether or not it
+             *     is armed, so a client words the control without knowing the
+             *     forge. `dashboard` means this app stores the intent and performs
+             *     the merge itself (Forgejo). `forge` means the forge's own
+             *     auto-merge does it (GitHub). Omitted means unknown: a client
+             *     must not guess it from the forge's name, must not say auto-merge
+             *     is unavailable, and should treat a value it doesn't know like an
+             *     omitted one. Unlike `autoMergeHeldBy`, it is not limited to an
+             *     armed pull request.
+             */
+            autoMergeManager?: string;
             /**
              * @description Whether the base branch's protection requires a pull request to be
              *     up to date before it merges: GitHub's branch protection "Require
