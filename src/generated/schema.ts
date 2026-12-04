@@ -4327,25 +4327,29 @@ export interface components {
         };
         /** @description What one forge can do, as facts a client reads instead of testing the forge's name. A forge this service learns to talk to is one more set of values here, so a client that reads these needs no change for it. */
         ForgeCapabilities: {
-            /** @description True when this app holds an armed auto-merge and merges the pull request itself once its checks pass. False when the forge holds it and merges on its own. */
+            /**
+             * @deprecated
+             * @description True when this app holds an armed auto-merge and merges the pull request itself once its checks pass. False when the forge holds it and merges on its own. Deprecated: read `autoMergeManager`, which can also say it doesn't know, where this flag can only say no.
+             */
             autoMergeHeldByApp: boolean;
-            /** @description True when the forge reports check results by webhook, so a pending run is polled only when no event arrived. False when results are found by polling. */
-            checksViaWebhook: boolean;
+            /** @description Who manages auto-merge on this forge, for wording that has no pull request at hand (the group callout, the Settings cards). `app` means this app stores the intent and merges the pull request itself. `forge` means the forge's own auto-merge does it. `unknown` says the server has no answer for this forge, which is not the same as `forge`: a client keeps cautious wording, never says auto-merge is unavailable, and doesn't guess from the forge's identifier. A client treats a value it doesn't know like `unknown`. For one pull request, read its `autoMergeManager`. */
+            autoMergeManager: string;
             /** @description True when a job's log can be read while the job runs. */
             servesRunningLog: boolean;
             /** @description True when a failed job's excerpt is read from the log endpoint (`excerpt=true`). False when the check list already carries it. */
             serverLogExcerpts: boolean;
             /** @description True when a run can be held until a person approves it. */
             approvalGatedRuns: boolean;
-            /** @description True when a `@dependabot` comment does anything on this forge. */
-            dependabotCommands: boolean;
             /** @description Where the repository advisories come from. Open-ended, so a new source is not a breaking change; today `dependabot` and `osv`. A client keys its advisory wording (notice text, unreadable reasons) by this value, not by the forge's name, and says something neutral for a source it has no words for. */
             advisorySource: string;
             /** @description The advisory source's name as a person reads it, such as `Dependabot` or `OSV`. A client names the source with it and needs no change for a new one. Empty when the server does not know the forge, which says nothing about its advisories: a client shows no source name and never reads it as no advisories. */
             advisorySourceLabel: string;
             /** @description True when an `unknown` advisory answer is worth showing only if the row names a reason. Without one it usually means a repository with nothing to check. False when every `unknown` answer is a failure to read. */
             advisoryUnknownNeedsReason: boolean;
-            /** @description True when the forge sends the signed-in user's permissions with each repo it lists, so a repo that arrives without them is the forge's omission and says nothing about the user's role. False when the dashboard finds out by trying the endpoint instead. */
+            /**
+             * @deprecated
+             * @description Deprecated: no client should read it, and a later release removes it. True when the forge sends the signed-in user's permissions with each repo it lists, so a repo that arrives without them is the forge's omission and says nothing about the user's role. False when the dashboard finds out by trying the endpoint instead.
+             */
             reportsRepoPermissions: boolean;
             /** @description The forge's public status page, or an empty string when it has none. */
             statusPageUrl: string;
