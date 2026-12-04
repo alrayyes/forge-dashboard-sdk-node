@@ -1889,6 +1889,27 @@ export interface paths {
          *     one, which is what turns that into a live update instead of
          *     something only the next scheduled refresh picks up.
          *
+         *     The whole snapshot is the first message on every connection, so a
+         *     client that connects or reconnects starts from the full board. After
+         *     each snapshot, the stream sends what changed as named events, in the
+         *     shape GET /api/v1/dashboard lists the same things in:
+         *
+         *     - A `subject` event for each pull request, issue or main branch that
+         *       is new, changed, or no longer listed (`removed`). One event changes
+         *       one subject, so a change to several sends several. A subject that
+         *       stops matching this connection's `includeDrafts` or
+         *       `includeHidden` is sent as removed, and one that starts matching
+         *       is sent as changed.
+         *     - A `board` event when something that belongs to no single subject
+         *       changed: forge health, counts, repositories, rate limits, queued
+         *       actions, auto-merged pull requests.
+         *
+         *     Each connection is told what differs from what it was last sent, not
+         *     from the previous snapshot. A client that reads slowly may miss whole
+         *     snapshots, but never a change: the next events carry every difference.
+         *     The default message stays, so a client that listens only for it keeps
+         *     working; it can stop doing so once a client follows the named events.
+         *
          *     The frontend's own 30-second poll against GET /api/v1/dashboard
          *     keeps running unconditionally, connected or not — a browser or
          *     proxy that can't hold an SSE connection open just never
@@ -3887,6 +3908,61 @@ export interface components {
             fullName: string;
             /** @description The pull request number. Required for `pull_request`. */
             number?: number;
+        };
+        /**
+         * @description The `data` of a `subject` event on the dashboard stream: one pull
+         *     request, issue or main branch as GET /api/v1/dashboard lists it, or
+         *     the news that it is no longer listed. A later event for the same
+         *     subject replaces the earlier one. A subject is named by `kind`,
+         *     `forge`, `repo` and `number` (a main branch by `branch` instead).
+         */
+        SubjectEvent: {
+            /** @enum {string} */
+            kind: "pullRequest" | "issue" | "mainBranch";
+            forge: string;
+            /** @description The repository, as `owner/repo`. */
+            repo: string;
+            /** @description The pull request or issue number. Absent for a main branch. */
+            number?: number;
+            /** @description The branch name. Present for a main branch only. */
+            branch?: string;
+            /**
+             * @description True when the subject is no longer in the list this connection
+             *     would get from GET /api/v1/dashboard, because it was closed,
+             *     merged or deleted, or because it stopped matching `includeDrafts`
+             *     or `includeHidden` or the user's settings. The data fields are
+             *     then absent.
+             */
+            removed: boolean;
+            pullRequest?: components["schemas"]["PullRequest"];
+            issue?: components["schemas"]["Issue"];
+            mainBranch?: components["schemas"]["MainBranch"];
+        };
+        /**
+         * @description The `data` of a `board` event on the dashboard stream: every field of
+         *     GET /api/v1/dashboard that belongs to no single pull request, issue
+         *     or main branch. It carries the whole set each time, and a client
+         *     replaces what it holds.
+         */
+        BoardFacts: {
+            generatedAt: components["schemas"]["Dashboard"]["generatedAt"];
+            forges: components["schemas"]["Dashboard"]["forges"];
+            sharedFailure?: components["schemas"]["Dashboard"]["sharedFailure"];
+            firstRefreshDone: components["schemas"]["Dashboard"]["firstRefreshDone"];
+            openIssueCount: components["schemas"]["Dashboard"]["openIssueCount"];
+            settingsHiddenIssueCount: components["schemas"]["Dashboard"]["settingsHiddenIssueCount"];
+            hideDependencyDashboard: components["schemas"]["Dashboard"]["hideDependencyDashboard"];
+            ignoredTitlesSet: components["schemas"]["Dashboard"]["ignoredTitlesSet"];
+            navCounts: components["schemas"]["Dashboard"]["navCounts"];
+            repos: components["schemas"]["Dashboard"]["repos"];
+            webhookOriginProblem?: components["schemas"]["Dashboard"]["webhookOriginProblem"];
+            hiddenDrafts: components["schemas"]["Dashboard"]["hiddenDrafts"];
+            hiddenDraftsByPage: components["schemas"]["Dashboard"]["hiddenDraftsByPage"];
+            hiddenPullRequests: components["schemas"]["Dashboard"]["hiddenPullRequests"];
+            autoMerged: components["schemas"]["Dashboard"]["autoMerged"];
+            queuedActions: components["schemas"]["Dashboard"]["queuedActions"];
+            readIntervalSeconds: components["schemas"]["Dashboard"]["readIntervalSeconds"];
+            recentlyStarted: components["schemas"]["Dashboard"]["recentlyStarted"];
         };
         StreamWatchRequest: {
             /** @description The `sid` the stream was opened with. */
@@ -9427,15 +9503,16 @@ export interface operations {
             /**
              * @description An SSE stream. Each event's `data` field is a JSON-encoded
              *     snapshot, identical in shape to GET /api/v1/dashboard's
-             *     response body. A named `run` event carries a `RunEvent`
-             *     instead.
+             *     response body. A named `subject` event carries a
+             *     `SubjectEvent`, a `board` event `BoardFacts` and a `run` event a
+             *     `RunEvent` instead.
              */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["Dashboard"] | components["schemas"]["RunEvent"];
+                    "text/event-stream": components["schemas"]["Dashboard"] | components["schemas"]["SubjectEvent"] | components["schemas"]["BoardFacts"] | components["schemas"]["RunEvent"];
                 };
             };
             /** @description No valid session cookie was presented. */
