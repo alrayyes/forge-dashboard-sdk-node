@@ -639,7 +639,40 @@ export interface paths {
          *     with 403.
          */
         get: operations["getGitHubApp"];
-        put?: never;
+        /**
+         * Save a GitHub App entered by hand
+         * @description Saves an app the owner already has on GitHub, with its App ID, client
+         *     ID, client secret and private key, and makes it the app in effect with
+         *     no restart. The three secrets are stored encrypted with
+         *     `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+         *     returns them.
+         *
+         *     Nothing changes unless the app checks out. The server asks GitHub for
+         *     the app the key signs for (`GET /app`) and takes the slug, name and
+         *     owner from the answer. A key that doesn't belong to `appId`, or a
+         *     `clientId` that is not the app's, is a 400 naming the field, and so is
+         *     a missing or malformed field. GitHub can't check the client secret
+         *     from here: a wrong one shows up at sign-in.
+         *
+         *     The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+         *     from the app in use, the linked GitHub sign-in and the installations
+         *     belonged to the old app and are removed with it, after GitHub is asked
+         *     to revoke the sign-in's grant with the old app's secret. A refused
+         *     revocation still makes the change (`revoked: false`). Saving the same
+         *     `appId` again, with a new secret or key, keeps the sign-in and the
+         *     installations. The webhook secret already saved for the same app is
+         *     kept.
+         *
+         *     A 500 means the change may already be applied: the app can be saved
+         *     and in effect while a later step failed. Read `GET` to see, and send
+         *     the same request again; a repeat is safe, but it reports
+         *     `signInRemoved: false` and `revoked: null` when the first attempt
+         *     already removed the sign-in.
+         *
+         *     A signed-in browser session only: a personal API token is refused
+         *     with 403.
+         */
+        put: operations["saveGitHubApp"];
         post?: never;
         /**
          * Remove the app saved in the board
@@ -3050,6 +3083,18 @@ export interface components {
             /** @enum {string} */
             granted: "none" | "read";
             optional: boolean;
+        };
+        GitHubAppInput: {
+            /**
+             * Format: int64
+             * @description The numeric App ID from the app's settings page.
+             */
+            appId: number;
+            /** @description The Client ID, which is not the App ID. */
+            clientId: string;
+            clientSecret: string;
+            /** @description The `.pem` file's text. */
+            privateKey: string;
         };
         GitHubAppChange: {
             status: components["schemas"]["GitHubAppStatus"];
@@ -7282,6 +7327,88 @@ export interface operations {
             };
             /** @description The saved app could not be read for a reason other than its key (the database). */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveGitHubApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubAppInput"];
+            };
+        };
+        responses: {
+            /** @description Saved, and in effect. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubAppChange"];
+                };
+            };
+            /**
+             * @description Nothing was saved. A field is missing or malformed, the private key
+             *     does not belong to the App ID, or the client ID is not the app's;
+             *     `field` names the first one and the message names them all.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A personal API token was presented. This endpoint is for a browser session. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server has no `ENCRYPTION_KEY`, so a secret can't be stored. Nothing was saved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The change may already be applied. Read `GET` and send the request again. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description GitHub could not be reached or answered something unexpected, so the app was not checked. Nothing was saved. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
