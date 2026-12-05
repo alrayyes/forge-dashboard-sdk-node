@@ -4724,6 +4724,8 @@ export interface components {
             pullRequestPathSegment: string;
             /** @description The forge's name as a person reads it, such as `GitHub`. */
             label: string;
+            /** @description The forge's abbreviation for a tight header, such as `GH`. Empty when the server does not know the forge: a client then shows `label` and never derives an abbreviation from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it. */
+            shortLabel?: string;
             /** @description Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`. */
             brandMark: string | null;
             /** @description The fixed public hosts an image embedded in the forge's text may come from, each matched by its exact name, over https on the default port. Empty means the forge's own saved instance. See `GET /api/v1/images`. */
