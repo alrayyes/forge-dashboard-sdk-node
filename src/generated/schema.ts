@@ -4411,6 +4411,16 @@ export interface components {
              * @description Deprecated: read `rateLimits`. The forge's REST budget, from real X-RateLimit-* response headers. For GitHub, this is checkWebhooks and every write action (merge, update branch, comment, label) — a different 5000/hour allowance from rateLimitGraphQL, not a duplicate of it. Omitted on a poll that made no REST call at all (no webhook path configured). For Forgejo, or any forge reached through GenericSource, this is the only budget there is to report — GenericSource makes exclusively REST-style calls.
              */
             rateLimitREST?: components["schemas"]["RateLimit"];
+            /** @description What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a pull request's `dependabot_rebase` and `dependabot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none. */
+            blocks?: {
+                /**
+                 * @description The same codes as `AllowedAction.blocked.code`. A client
+                 *     should show `message` for a code it doesn't know.
+                 */
+                code: string;
+                /** @description Plain words, safe to show a person. */
+                message: string;
+            }[];
             /**
              * @deprecated
              * @description Deprecated: read the `dependabot_unavailable` block on a pull request's `dependabot_rebase` and `dependabot_recreate` in `allowedActions`. Why a "@dependabot" comment sent through this forge's credential would be refused. Dependabot only honours commands from a user with push access and ignores GitHub App accounts whatever permissions the App holds. Set only for GitHub when the connected credential is an App with no personal access token saved to send commands as. The Dependabot buttons lock with this text, auto-update-branch skips Dependabot pull requests, and the dependabot-action endpoint answers 409 with it. Omitted when commands work.
