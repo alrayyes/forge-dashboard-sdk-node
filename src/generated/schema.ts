@@ -4356,7 +4356,7 @@ export interface components {
         BoardFacts: {
             generatedAt: components["schemas"]["Dashboard"]["generatedAt"];
             forges: components["schemas"]["Dashboard"]["forges"];
-            sharedFailure?: components["schemas"]["Dashboard"]["sharedFailure"];
+            sharedFailure?: components["schemas"]["SharedFailure"];
             firstRefreshDone: components["schemas"]["Dashboard"]["firstRefreshDone"];
             openIssueCount: components["schemas"]["Dashboard"]["openIssueCount"];
             settingsHiddenIssueCount: components["schemas"]["Dashboard"]["settingsHiddenIssueCount"];
