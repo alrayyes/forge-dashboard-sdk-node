@@ -637,7 +637,7 @@ export interface paths {
          *     `optional: true`, and a client doesn't warn about them. An empty list
          *     means nothing is missing. It is `null` when permissions could not be
          *     checked: for the server's own app, or when GitHub could not be asked.
-         *     `webhook` is `unmanaged`: the board has not been asked to set one.
+         *     `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
          *
          *     A signed-in browser session only: a personal API token is refused
          *     with 403.
@@ -657,6 +657,12 @@ export interface paths {
          *     `clientId` that is not the app's, is a 400 naming the field, and so is
          *     a missing or malformed field. GitHub can't check the client secret
          *     from here: a wrong one shows up at sign-in.
+         *
+         *     With `webhook: true` and a public board address, the server then
+         *     sends the webhook URL, its secret and `content_type: json` to
+         *     `PATCH /app/hook/config`. If that fails the app stays saved and in
+         *     effect, and the answer reports `webhook: not_set` until a repeat
+         *     request succeeds.
          *
          *     The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
          *     from the app in use, the linked GitHub sign-in and the installations
@@ -3196,7 +3202,17 @@ export interface components {
             /** @description Null means they could not be checked; an empty list means nothing is missing. */
             missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
             /**
-             * @description `unmanaged`: the board was not asked to set it.
+             * @description `unmanaged`: the board was never asked to set it. `set`: it was
+             *     asked, and GitHub took the address and secret; `set` can now appear
+             *     on `GET`, for an app entered by hand as well as one the board
+             *     created. `not_set`: it was asked and could not: GitHub refused or
+             *     could not be reached, or the board's address is not public.
+             *     `not_set` comes from a `PUT` with `webhook: true` that failed or
+             *     was sent with a non-public address, and from the manifest flow's
+             *     redirect when its webhook failed (`?webhook=not_set`). Both leave
+             *     the app saved and in effect, and a repeat `PUT` with
+             *     `webhook: true` retries. Saving the same app again without
+             *     `webhook` keeps the state.
              * @enum {string}
              */
             webhook: "unmanaged" | "set" | "not_set";
@@ -3219,6 +3235,16 @@ export interface components {
             optional: boolean;
         };
         GitHubAppInput: {
+            /**
+             * @description Whether to point the app's webhook at this board
+             *     (`PATCH /app/hook/config`) with the board's own webhook secret.
+             *     Left out or false, nothing changes on GitHub. With a board
+             *     address GitHub can't reach (`publicAddress` false) nothing is
+             *     sent and the app reports `webhook: not_set`. The app's "Active"
+             *     switch is not part of that API: the person ticks it on GitHub.
+             * @default false
+             */
+            webhook: boolean;
             /**
              * Format: int64
              * @description The numeric App ID from the app's settings page.
