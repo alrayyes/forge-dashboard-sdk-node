@@ -714,6 +714,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/github/app/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start creating the GitHub App with GitHub's manifest flow
+         * @description Builds the app's manifest and a `state`, for the browser to post to
+         *     GitHub ([registering a GitHub App from a
+         *     manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+         *     The client makes a form that posts `manifest` (the object below as a
+         *     JSON string, in a field called `manifest`) to `postUrl`, which already
+         *     carries the `state`. GitHub then asks the person to confirm the name
+         *     and creates the app.
+         *
+         *     `state` is random, used once, tied to the browser session that asked
+         *     and valid for one hour (GitHub's own limit for the conversion code).
+         *     The server holds it in memory with where to send the browser back to,
+         *     so a restart drops pending attempts, which only costs a second click.
+         *     It is not returned apart from inside `postUrl`.
+         *
+         *     Every address in the manifest comes from the board's configured
+         *     origin (`RP_ORIGIN`), never from the request's `Host` header:
+         *     `url` is the origin, `redirect_url` is
+         *     `GET /api/v1/connections/github/app/created`, `callback_urls` is
+         *     `GET /api/v1/connections/github/callback` and `setup_url` is
+         *     `GET /api/v1/connections/github/installed` with `setup_on_update`.
+         *     The app is private (`public: false`), asks for no organization or
+         *     account permission, subscribes to no events and does not request
+         *     OAuth on install. Repository permissions: read and write for
+         *     `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+         *     and `workflows`; read for `checks`, `statuses`, `administration`,
+         *     `vulnerability_alerts` and `metadata`. The suggested `name` is
+         *     unique and at most 34 characters; the person can change it on GitHub.
+         *
+         *     `hook_attributes.url` is the board's GitHub webhook address.
+         *     `hook_attributes.active` is `true` only when `webhook` is `true` and
+         *     the board's address is one GitHub can reach (`publicAddress` of
+         *     `GET /api/v1/connections/github/app`); otherwise the webhook is
+         *     inactive and nothing else changes.
+         *
+         *     Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+         *     A signed-in browser session only: a personal API token is refused
+         *     with 403.
+         */
+        post: operations["startGitHubAppManifest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/github/app/created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GitHub's redirect back after the app is created
+         * @description The manifest's `redirect_url`. GitHub sends the browser here with a
+         *     temporary `code` and the `state` it was given. The state is checked
+         *     first: it must be one this server issued, to this browser session,
+         *     unused and under an hour old. It is used up by the check, so a replay
+         *     fails. Then the server exchanges the code
+         *     (`POST /app-manifests/{code}/conversions`,
+         *     [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
+         *     stores the returned app encrypted as `PUT /api/v1/connections/github/app`
+         *     does, and applies it with no restart, with the same effect on a
+         *     sign-in and installations of another app.
+         *
+         *     The client secret, private key and webhook secret GitHub returns are
+         *     stored and never logged, returned or put in the redirect; neither is
+         *     the code. When the app was made with the webhook on, the server also
+         *     sets the webhook's address, secret and `content_type: json` on GitHub
+         *     (`PATCH /app/hook/config`). If that fails the app stays saved and
+         *     in effect, and the redirect adds `webhook=not_set`.
+         *
+         *     Where the browser goes was fixed when the attempt started
+         *     (`returnTo`); nothing in this request can change it. A `setup` attempt
+         *     goes to `/setup`, a `settings` one to `/settings.html#connections`.
+         *     A state that is missing, unknown, used, expired or another session's
+         *     goes to `/setup?error=invalid_state`, and the app is not touched. Any
+         *     other failure stores nothing and goes to the page the attempt started
+         *     from with `error=app_creation_failed` (GitHub refuses the code with
+         *     404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+         *     worked but the app could not be stored; it exists on GitHub only, so
+         *     delete it there and start again). `error=apply_failed` is different:
+         *     the app is stored and may already be in effect, so check
+         *     `GET /api/v1/connections/github/app` and, if it is not in use, repeat
+         *     `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
+         *     on GitHub in that case. For `settings` every error also carries
+         *     `forge=github`. When the person leaves GitHub without creating the app
+         *     this endpoint is never called, so nothing changes. A session that
+         *     expires mid-flow answers 401 here, and the person starts again.
+         *
+         *     A signed-in browser session only: a personal API token is refused
+         *     with 403.
+         */
+        get: operations["finishGitHubAppManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup": {
         parameters: {
             query?: never;
@@ -3105,6 +3218,32 @@ export interface components {
             /** @description The `.pem` file's text. */
             privateKey: string;
         };
+        GitHubAppManifestRequest: {
+            /** @description The organization to create the app under. Left out or empty, it is the signed-in GitHub account's own. */
+            owner?: string;
+            /** @description Whether the app's webhook is active, for instant updates. Ignored (inactive) when the board's address is not public. */
+            webhook: boolean;
+            returnTo?: components["schemas"]["SignInReturnTo"];
+        };
+        GitHubAppManifestStart: {
+            /**
+             * Format: uri
+             * @description GitHub's page to post the manifest to, with the `state` in its query. Always `https://github.com/`.
+             */
+            postUrl: string;
+            /**
+             * @description GitHub's app manifest. Post it as a JSON string in a form field
+             *     called `manifest`.
+             */
+            manifest: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description When the state stops being accepted (one hour).
+             */
+            expiresAt: string;
+        };
         GitHubAppChange: {
             status: components["schemas"]["GitHubAppStatus"];
             /** @description A linked sign-in existed and was removed with the old app's installations. */
@@ -3127,7 +3266,9 @@ export interface components {
          * @description Why a sign-in or an install came back with something not stored, as the
          *     `error` query of the redirect to `/setup`, or to `/settings.html` for a
          *     sign-in started there. Nothing was stored, except that a sign-in ending
-         *     in `installations_unavailable` did link the account. A client treats a
+         *     in `installations_unavailable` did link the account, and one ending in
+         *     `apply_failed` (from creating the GitHub App) did store the app, which
+         *     may already be in effect. A client treats a
          *     value it doesn't know as a generic failure.
          */
         SetupErrorCode: string;
@@ -7427,6 +7568,114 @@ export interface operations {
             };
             /** @description The change may already be applied. Send the request again. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startGitHubAppManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubAppManifestRequest"];
+            };
+        };
+        responses: {
+            /** @description The manifest and where to post it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubAppManifestStart"];
+                };
+            };
+            /** @description The body isn't JSON, `webhook` is missing, `owner` isn't a GitHub login, or `returnTo` isn't one of `SignInReturnTo`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A personal API token was presented. This endpoint is for a browser session. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server has no `ENCRYPTION_KEY`, so the app's secrets could not be stored. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The webhook address could not be prepared, or this server was built without a way to create a GitHub App. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    finishGitHubAppManifest: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored. */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A personal API token was presented. This endpoint is for a browser session. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
