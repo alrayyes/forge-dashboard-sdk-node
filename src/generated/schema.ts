@@ -4476,10 +4476,6 @@ export interface components {
             autoMergeHeldByApp: boolean;
             /** @description Who manages auto-merge on this forge, for wording that has no pull request at hand (the group callout, the Settings cards). `app` means this app stores the intent and merges the pull request itself. `forge` means the forge's own auto-merge does it. `unknown` says the server has no answer for this forge, which is not the same as `forge`: a client keeps cautious wording, never says auto-merge is unavailable, and doesn't guess from the forge's identifier. A client treats a value it doesn't know like `unknown`. For one pull request, read its `autoMergeManager`. */
             autoMergeManager: string;
-            /** @description True when a job's log can be read while the job runs. */
-            servesRunningLog: boolean;
-            /** @description True when a failed job's excerpt is read from the log endpoint (`excerpt=true`). False when the check list already carries it. */
-            serverLogExcerpts: boolean;
             /** @description True when a run can be held until a person approves it. */
             approvalGatedRuns: boolean;
             /** @description Where the repository advisories come from. Open-ended, so a new source is not a breaking change; today `dependabot` and `osv`. A client keys its advisory wording (notice text, unreadable reasons) by this value, not by the forge's name, and says something neutral for a source it has no words for. */
