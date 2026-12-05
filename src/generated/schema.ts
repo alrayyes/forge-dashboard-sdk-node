@@ -631,9 +631,13 @@ export interface paths {
          *     `app.name` and `app.owner` are `""` when unknown: the server's own
          *     variables carry no name, and GitHub's answer for them is not read. A
          *     client decides the wording and never reads an unknown as a no.
-         *     `missingPermissions` is `null` because permissions are not checked
-         *     yet, and `webhook` is `unmanaged` for the same reason: the board has
-         *     not been asked to set one.
+         *     `missingPermissions` lists each permission a saved app has less of
+         *     than the board asks for, with the level it has (`none` or `read`).
+         *     Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+         *     `optional: true`, and a client doesn't warn about them. An empty list
+         *     means nothing is missing. It is `null` when permissions could not be
+         *     checked: for the server's own app, or when GitHub could not be asked.
+         *     `webhook` is `unmanaged`: the board has not been asked to set one.
          *
          *     A signed-in browser session only: a personal API token is refused
          *     with 403.
@@ -3189,7 +3193,7 @@ export interface components {
             settingsUrl: string;
             /** @description What removing a saved app leaves. Null for a server app, or when the server has none. */
             fallback: components["schemas"]["GitHubAppFallback"] | null;
-            /** @description Null means they could not be checked. */
+            /** @description Null means they could not be checked; an empty list means nothing is missing. */
             missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
             /**
              * @description `unmanaged`: the board was not asked to set it.
