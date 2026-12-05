@@ -692,8 +692,18 @@ export interface paths {
          *     worth checking on GitHub; `null` when no revocation was tried: there
          *     was no sign-in, or no app in effect to revoke it as). Removing a saved
          *     app that has the server's own ID keeps both, and `signInRemoved` is
-         *     `false`. If the answer is a 500, nothing was half done: send the
-         *     request again.
+         *     `false`.
+         *
+         *     A 500 means the change may already be applied: the app and its
+         *     grants can be gone while a later step, such as rebuilding the
+         *     sources, failed. Send the same request again; a repeat is safe, but
+         *     it may report `signInRemoved: false` and `revoked: null`, since the
+         *     first attempt already removed the sign-in. If a revocation succeeded
+         *     and the store then failed, the repeat revokes again with a token
+         *     GitHub no longer knows and answers `revoked: false`. For a saved app
+         *     that could not be read, the revocation runs as the server's own app,
+         *     and GitHub likely refuses it. In both cases the answer errs on the
+         *     cautious side: check the grant on GitHub.
          *
          *     A signed-in browser session only: a personal API token is refused
          *     with 403.
@@ -7415,7 +7425,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The saved app could not be removed. */
+            /** @description The change may already be applied. Send the request again. */
             500: {
                 headers: {
                     [name: string]: unknown;
