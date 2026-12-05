@@ -8165,6 +8165,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     disableAutoUpdateBranch: {
@@ -8198,6 +8207,15 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8245,6 +8263,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     disableRebaseBots: {
@@ -8278,6 +8305,15 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8388,6 +8424,15 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown`. */
             502: {
                 headers: {
@@ -8460,6 +8505,23 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
+            /**
+             * @description The pull request can't have auto-merge armed. When it is on the
+             *     signed-in user's board and its `allowedActions` has no `auto_merge`
+             *     entry, this server answers with the code the board already shows and
+             *     never asks the forge: `auto_merge_not_allowed`, `already_up_to_date`,
+             *     `conflict`, `stacked`, `ready_to_merge` or `not_mergeable`. Otherwise
+             *     the forge refused and the re-read says why: `already_merged`,
+             *     `already_closed` or a code for the forge's own reason.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
             /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
             429: {
                 headers: {
@@ -8467,6 +8529,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically — including the repo rejecting auto-merge for a reason this app has no more specific status for. */
@@ -8522,7 +8593,25 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description GitHub only. The pull request has no auto-merge armed, so there is nothing to cancel. */
+            /** @description The forge rejected the request as unauthorized. `code` is `permission`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The pull request has no auto-merge armed (GitHub, where there is nothing to cancel), the forge refused as a conflict, or the pull request is already merged or closed (`already_merged`, `already_closed`), on either forge. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8531,7 +8620,25 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description GitHub was unreachable or refused the request. */
+            /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -8603,6 +8710,19 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
+            /**
+             * @description Forge refused as a conflict, or the pull request is already
+             *     merged or already closed. `code` is `already_merged`, `already_closed`
+             *     or a code for the forge's own reason, such as `conflict`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
             /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
             429: {
                 headers: {
@@ -8610,6 +8730,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
@@ -8702,6 +8831,15 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
             502: {
                 headers: {
@@ -8789,6 +8927,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
@@ -8934,6 +9081,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     setPullRequestAutoUpdate: {
@@ -8986,6 +9142,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     unhidePullRequest: {
@@ -9022,6 +9187,15 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9125,6 +9299,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
@@ -9232,6 +9415,15 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
             502: {
                 headers: {
@@ -9336,6 +9528,15 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
             502: {
                 headers: {
@@ -9428,6 +9629,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
