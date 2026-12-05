@@ -3804,9 +3804,19 @@ export interface components {
          * @enum {string}
          */
         IssueRelation: "closes" | "refs" | "mentions";
+        /**
+         * @description Whether the issue is open or closed on its forge. `unknown` means the
+         *     dashboard did not read it (Forgejo and text mentions carry no state in
+         *     the data already fetched, and an extra call per pull request is not
+         *     made). It is its own value: a client draws it as neither open nor
+         *     closed.
+         * @enum {string}
+         */
+        IssueState: "open" | "closed" | "unknown";
         /** @description One issue a pull request will close when it merges. */
         ClosingIssue: {
             relation: components["schemas"]["IssueRelation"];
+            state: components["schemas"]["IssueState"];
             /** @description The issue's repository as `owner/name`, which is not always the pull request's own. */
             repo: string;
             number: number;
@@ -3841,6 +3851,7 @@ export interface components {
          */
         MentionedIssue: {
             relation: components["schemas"]["IssueRelation"];
+            state: components["schemas"]["IssueState"];
             /** @description The repository as `owner/name`, which is not always the pull request's own. */
             repo: string;
             number: number;
