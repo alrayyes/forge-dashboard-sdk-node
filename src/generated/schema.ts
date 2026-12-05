@@ -5463,6 +5463,46 @@ export interface components {
             position: number;
             /** @description How many open pull requests the stack holds. */
             size: number;
+            /**
+             * @description Always given. Names the stack. Opaque: a client compares it, never parses it. It
+             *     is the same on every member of the stack in the same payload, and
+             *     can change when the stack's lowest open pull request merges.
+             */
+            id: string;
+            /**
+             * @description Always given. The numbers of the open pull requests of the stack, bottom to top
+             *     (a branch with several children lists them by number). The same
+             *     list on every member.
+             */
+            members: number[];
+            /**
+             * @description The worst CI state among the members, in the order `failure`,
+             *     `pending`, `cancelled`, `none`, `success`. Always given. The same
+             *     on every member.
+             */
+            state: components["schemas"]["CIStatus"];
+            /**
+             * @description The members' check counts added up. Left out when any member's
+             *     counts are not reliable (the forge has not listed every check yet,
+             *     or the pull request is being read again), so a sum never
+             *     understates a stack. `state` is still given then. The same on
+             *     every member.
+             */
+            checks?: components["schemas"]["CheckCounts"];
+            /**
+             * @description How many pull requests the stack had: the open ones and the ones
+             *     that merged out of it while a child stayed open. Best effort: the
+             *     server keeps what merged in memory, so it is left out after a
+             *     restart, and when nothing is known to have merged. Always given
+             *     with `merged`, never alone. Kept for as long as one child is open.
+             */
+            total?: number;
+            /**
+             * @description How many of the stack's pull requests merged. Best effort, as
+             *     `total` is, and left out together with it. A client without them
+             *     says how many are open.
+             */
+            merged?: number;
         };
         StackRef: {
             number: number;
