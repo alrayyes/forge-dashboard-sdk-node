@@ -4733,12 +4733,6 @@ export interface components {
             shortLabel?: string;
             /** @description Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`. */
             brandMark: string | null;
-            /** @description The fixed public hosts an image embedded in the forge's text may come from, each matched by its exact name, over https on the default port. Empty means the forge's own saved instance. See `GET /api/v1/images`. */
-            imageHosts: string[];
-            /** @description Further fixed hosts that only avatars and repository logos load from. Empty when they live on the forge's own instance. */
-            avatarHosts: string[];
-            /** @description The address prefix of an attachment the forge serves only at a signed link found in the item's rendered body, such as `https://github.com/user-attachments/`. Empty when the forge has no such links. Passing `fullName` with the item then lets the server find the signed link. */
-            signedAttachmentPrefix: string;
             /**
              * @description The tone the forge's badge takes, from a short fixed set. `slate` and `orange` are two tones that pass the 4.5:1 contrast floor in light and dark, each with its own text and background colour in the client's palette. `none` says the forge takes no tone, so its badge is neutral and still names the forge. `unknown` says the server has no answer for this forge, which is not the same as `none`; a client treats it like `none` and does not guess from the forge's identifier. A later release may add a tone, and a client that doesn't know one shows the neutral badge.
              * @enum {string}
