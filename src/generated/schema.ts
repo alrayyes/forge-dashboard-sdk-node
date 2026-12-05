@@ -1235,11 +1235,10 @@ export interface paths {
          *     goes again too. Forgejo gained the rerun routes in version 17; an
          *     older instance answers 409 with a plain sentence and sends no rerun
          *     request to the forge (the version is checked before the pull request
-         *     or its runs are looked up), and says so up front in
-         *     `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
-         *     appears in `allowedActions` for such a Forgejo, listed blocked with
-         *     `rerun_unsupported`: a caller learns of the block from that entry
-         *     or from the 409. The block is per forge kind,
+         *     or its runs are looked up), and says so up front:
+         *     `rerun_checks` still appears in `allowedActions` for such a Forgejo,
+         *     listed blocked with `rerun_unsupported`. A caller learns of the block
+         *     from that entry or from the 409. The block is per forge kind,
          *     so with an old and a new Forgejo side by side the 409 answers a
          *     click on the old one.
          *
@@ -1835,8 +1834,8 @@ export interface paths {
          *     the limit lifts, use the forge's own auto-merge.
          *
          *     The forge must be rate limited right now (a spent budget in
-         *     `forges[].rateLimitRest` or `rateLimitGraphql` whose `resetsAt` is
-         *     ahead), otherwise there is nothing to wait for and the action
+         *     a `forges[].rateLimits` entry with none remaining and a `resetsAt`
+         *     that is ahead), otherwise there is nothing to wait for and the action
          *     should be taken directly: 409 `not_rate_limited`. The pull request
          *     must be on the signed-in user's board and offer the action
          *     (`allowedActions`) and be behind its base branch, with the same
@@ -2417,7 +2416,7 @@ export interface paths {
          *     legacy status, an external CI) can't be rerun here and is skipped.
          *     Refusals are an `ActionError`; a 409 means the branch has no failed job
          *     to rerun, or that the forge is a Forgejo older than version 17, which
-         *     has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+         *     has no rerun route (the `rerun_unsupported` block on `allowedActions`
          *     says so beforehand). On Forgejo the version is checked before the runs are
          *     looked up, as for a pull request, and a refusal that comes after some
          *     jobs restarted ends with which jobs restarted and which did not.
@@ -4455,18 +4454,8 @@ export interface components {
             failure?: components["schemas"]["ForgeFailure"];
             /** @description Repositories with write access this forge reported. */
             repoCount: number;
-            /** @description The request budgets this forge reported on the last refresh, each named, so the page shows one entry per budget without knowing which forge has which. Omitted when none was reported. Replaces `rateLimitGraphQL` and `rateLimitREST`, which stay for now. */
+            /** @description The request budgets this forge reported on the last refresh, each named, so the page shows one entry per budget without knowing which forge has which. Omitted when none was reported. */
             rateLimits?: components["schemas"]["RateLimitBudget"][];
-            /**
-             * @deprecated
-             * @description Deprecated: read `rateLimits`. GitHub's GraphQL budget — a completely separate 5000/hour allowance from rateLimitREST, populated from the rateLimit block GitHub embeds in every GraphQL response. Never set for a forge with no GraphQL API (Forgejo).
-             */
-            rateLimitGraphQL?: components["schemas"]["RateLimit"];
-            /**
-             * @deprecated
-             * @description Deprecated: read `rateLimits`. The forge's REST budget, from real X-RateLimit-* response headers. For GitHub, this is checkWebhooks and every write action (merge, update branch, comment, label) — a different 5000/hour allowance from rateLimitGraphQL, not a duplicate of it. Omitted on a poll that made no REST call at all (no webhook path configured). For Forgejo, or any forge reached through GenericSource, this is the only budget there is to report — GenericSource makes exclusively REST-style calls.
-             */
-            rateLimitREST?: components["schemas"]["RateLimit"];
             /** @description What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a pull request's `dependabot_rebase` and `dependabot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none. */
             blocks?: {
                 /**
@@ -4477,16 +4466,6 @@ export interface components {
                 /** @description Plain words, safe to show a person. */
                 message: string;
             }[];
-            /**
-             * @deprecated
-             * @description Deprecated: read the `dependabot_unavailable` block on a pull request's `dependabot_rebase` and `dependabot_recreate` in `allowedActions`. Why a "@dependabot" comment sent through this forge's credential would be refused. Dependabot only honours commands from a user with push access and ignores GitHub App accounts whatever permissions the App holds. Set only for GitHub when the connected credential is an App with no personal access token saved to send commands as. The Dependabot buttons lock with this text, auto-update-branch skips Dependabot pull requests, and the dependabot-action endpoint answers 409 with it. Omitted when commands work.
-             */
-            dependabotCommandsBlocked?: string;
-            /**
-             * @deprecated
-             * @description Deprecated: read the `rerun_unsupported` block on a pull request's `rerun_checks` in `allowedActions`. Why this forge can't rerun checks. Set only for a Forgejo whose version is 7 to 16, which has no API route for it. A version below 7 is left to the forge, because a Gitea numbers itself that way. The version is read in the background, read again after an hour while it blocks, and retried after a failed read or one that gives no number. A block that has gone stale is dropped when the read fails. Rerun failed checks is not offered for the forge, and the page shows this text where the button would be. Omitted when rerunning works or the version could not be read.
-             */
-            rerunChecksBlocked?: string;
             /** @description What the forge's own status page reports, set only for GitHub, only while it is unreachable (reachable is false, errorKind unreachable, upstream_error or unknown), and only when the page names an incident or a degraded component the dashboard uses (API Requests, Pull Requests, Actions or Webhooks). The page is read only after a failed call, at most once a minute, with a request that carries nothing about the user. Omitted when the page reports nothing there, when it can't be read, and for Forgejo, which has no such page. A client says "GitHub reports an incident" and leaves the cause of a failure with no incident to the forge's own error. */
             providerStatus?: components["schemas"]["ProviderStatus"];
             /** @description The GitHub App installations that did not answer this refresh while the forge itself did (reachable is true). Each one's pull requests and issues keep the last rows read, and the other installations load as usual. Set only for GitHub, and only when more than one installation is read. Omitted when every installation answered. */
@@ -4557,11 +4536,6 @@ export interface components {
         };
         /** @description What one forge can do, as facts a client reads instead of testing the forge's name. A forge this service learns to talk to is one more set of values here, so a client that reads these needs no change for it. */
         ForgeCapabilities: {
-            /**
-             * @deprecated
-             * @description True when this app holds an armed auto-merge and merges the pull request itself once its checks pass. False when the forge holds it and merges on its own. Deprecated: read `autoMergeManager`, which can also say it doesn't know, where this flag can only say no.
-             */
-            autoMergeHeldByApp: boolean;
             /** @description Who manages auto-merge on this forge, for wording that has no pull request at hand (the group callout, the Settings cards). `app` means this app stores the intent and merges the pull request itself. `forge` means the forge's own auto-merge does it. `unknown` says the server has no answer for this forge, which is not the same as `forge`: a client keeps cautious wording, never says auto-merge is unavailable, and doesn't guess from the forge's identifier. A client treats a value it doesn't know like `unknown`. For one pull request, read its `autoMergeManager`. */
             autoMergeManager: string;
             /** @description True when a run can be held until a person approves it. */
@@ -4641,16 +4615,6 @@ export interface components {
             forge: components["schemas"]["Forge"];
             /** @description The forge's request budgets as last reported, one entry per budget, named with the same tokens as `ForgeHealth.rateLimits`. Empty when the forge has no readable budget; nothing is guessed. */
             rateLimits: components["schemas"]["RateLimitBudget"][];
-            /**
-             * @deprecated
-             * @description Deprecated: read the `graphql` entry of `rateLimits`. The forge's GraphQL budget as last reported; absent when it has none.
-             */
-            rateLimitGraphQL?: components["schemas"]["RateLimit"];
-            /**
-             * @deprecated
-             * @description Deprecated: read the `rest` entry of `rateLimits`. The forge's REST budget as last reported; absent when not reported.
-             */
-            rateLimitREST?: components["schemas"]["RateLimit"];
         };
         /** @description What one refresh of a GraphQL budget costs, in points. `unknown` means the backend has no cost for it yet, which is not a cost of zero. */
         PollCost: {
@@ -4685,20 +4649,6 @@ export interface components {
             helpUrl?: string;
             /** @description What one poll of this budget costs. Sent for the `graphql` budget only; a `rest` request is one point and carries none. */
             pollCost?: components["schemas"]["PollCost"];
-        };
-        /** @description One of a forge API's own request budgets for the credential the last refresh used — see ForgeHealth.rateLimitGraphQL/rateLimitREST for which budget this is and when each is (or isn't) reported. */
-        RateLimit: {
-            /** @description Requests allowed per window. */
-            limit: number;
-            /** @description Requests left in the current window. */
-            remaining: number;
-            /**
-             * Format: date-time
-             * @description When the window resets and remaining goes back to limit.
-             */
-            resetsAt: string;
-            /** @description The point price the most recent call was actually charged — GraphQL-specific, since a REST request has no separate cost concept beyond the flat one-request-one-point REST's own budget already counts. Omitted for a REST-sourced RateLimit. */
-            cost?: number;
         };
         PullRequest: {
             forge: components["schemas"]["Forge"];
