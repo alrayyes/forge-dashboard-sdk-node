@@ -4655,7 +4655,7 @@ export interface components {
             /** @description A human-readable explanation of the last failure, if reachable is false. Mapped from errorKind, not the raw underlying error text. Omitted when reachable. */
             error?: string;
             errorKind?: components["schemas"]["ForgeErrorKind"];
-            /** @description The 5xx status the forge answered with, set only when errorKind is upstream_error. The forge is not shown as down until three fetches in a row have failed, whatever the cause, with the latest a 5xx; one failure among healthy ones changes nothing. */
+            /** @description The 5xx status the forge answered with, set only when errorKind is upstream_error. The forge is not shown as down until three fetches in a row have failed, whatever the cause, with the latest a 5xx, a timeout, a reset or a host resource fault; one failure among healthy ones changes nothing. */
             upstreamStatus?: number;
             /** @description How the last refresh that asked or missed this forge failed. Present from the first such failure, including while the rows are still held and `reachable` is true. The next full read that answers removes it. A webhook refresh doesn't, since it says nothing about the full refresh, so it can be present on a forge that reads as reachable again. A refresh a person asked for that is still waiting, and a pass that doesn't ask the forge to save its rate limit, leave it as it was. Omitted otherwise. */
             failure?: components["schemas"]["ForgeFailure"];
