@@ -2632,6 +2632,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/webhook-facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How often reads agreed and differed with webhook facts
+         * @description What a webhook delivery says is compared with a later read of the
+         *     forge before anything is shown from it. This reports those
+         *     comparisons since `since`, which is when the server last started: for
+         *     each forge and `kind` of fact, how many agreed, how many differed and
+         *     which fields differed. A forge and kind never compared has no row,
+         *     which is not agreement.
+         *
+         *     A check fact is counted as agreeing once however many reads meet it,
+         *     and counts as differing only against a read of the same run attempt,
+         *     once for each such read. A comment on an issue is `issueComment`,
+         *     apart from `comment` on a pull request. Saving settings keeps the
+         *     counts. They live in memory, and reading them calls no forge.
+         */
+        get: operations["getWebhookFactStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/github/{webhookToken}": {
         parameters: {
             query?: never;
@@ -4797,6 +4828,32 @@ export interface components {
             components?: string[];
             /** @description Titles of the open incidents on those components. */
             incidents?: string[];
+        };
+        WebhookFactStats: {
+            /**
+             * Format: date-time
+             * @description When counting began, which is when the server last started.
+             */
+            since: string;
+            /** @description One row per forge and kind that has been compared, ordered by forge and kind. */
+            comparisons: components["schemas"]["WebhookFactComparison"][];
+        };
+        WebhookFactComparison: {
+            forge: components["schemas"]["Forge"];
+            /** @description The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`. */
+            kind: string;
+            /** @description Comparisons where the read said what the fact said. */
+            agreed: number;
+            /** @description Comparisons where it did not. */
+            differed: number;
+            /** @description The fields that differed, ordered by name. Empty when none did. */
+            differedFields: components["schemas"]["WebhookFactFieldDifference"][];
+        };
+        WebhookFactFieldDifference: {
+            /** @description What was compared. Open-ended; today `commit`, `release`, `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`, `verdict`, `lastCommentAt`, `updatedAt`, `status` and `conclusion`. */
+            field: string;
+            /** @description How many comparisons of it differed. */
+            differed: number;
         };
         ForgeApiStats: {
             /**
@@ -11254,6 +11311,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForgeApiStats"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWebhookFactStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comparisons since the server started. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookFactStats"];
                 };
             };
             /** @description No valid session cookie was presented. */
