@@ -3955,6 +3955,16 @@ export interface components {
              */
             runNumber?: number;
             /**
+             * @description The workflow the check belongs to, for a client to tell two checks
+             *     of one name apart. GitHub sends the workflow's name; Forgejo sends
+             *     its file without the extension ("ci" for ci.yaml). Unlike
+             *     `runName`, it is never a run's own title. Absent for a check with
+             *     no workflow (another app's check, a commit status, a required
+             *     check nothing reported), and when the forge didn't say.
+             * @example CI
+             */
+            workflow?: string;
+            /**
              * @description Whether the base branch's protection makes this check block the
              *     merge (GitHub required status checks and rulesets, Forgejo
              *     `status_check_contexts`). Absent when the forge can't tell — a
