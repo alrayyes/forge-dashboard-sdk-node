@@ -6045,15 +6045,17 @@ export interface components {
             failingJobs: string[];
             /**
              * Format: date-time
-             * @description When the pipeline's last job finished. Null while it runs, or when the forge didn't say.
+             * @description When the pipeline's last job finished. Null while anything is
+             *     running or waiting, even when `status` is already "failed", or
+             *     when the forge didn't say.
              */
             finishedAt: string | null;
             /**
              * @description How long the pipeline ran, from its first job starting to its last
              *     finishing. On GitHub it is the run that finished last, alone, since
              *     a commit's workflows run on their own schedules and days can pass
-             *     between two of them. Null while it runs, or when the forge didn't
-             *     say.
+             *     between two of them. Null while anything is running or waiting, or
+             *     when the forge didn't say.
              */
             durationSeconds: number | null;
             /**
