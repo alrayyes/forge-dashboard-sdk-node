@@ -6057,7 +6057,9 @@ export interface components {
              * Format: date-time
              * @description When the pipeline's last job finished. Null while anything is
              *     running or waiting, even when `status` is already "failed", or
-             *     when the forge didn't say.
+             *     when the forge didn't say. On GitHub that includes an unfinished
+             *     Actions run with no check yet, such as one waiting on its
+             *     concurrency group, which `status` and `checks` don't count.
              */
             finishedAt: string | null;
             /**
