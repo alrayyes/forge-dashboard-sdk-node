@@ -253,12 +253,13 @@ export interface paths {
         get: operations["getSettings"];
         /**
          * Save the signed-in user's forge configuration
-         * @description Replaces every field except a blank token, which means "keep
-         *     whatever's already saved" rather than "clear it" — the only
+         * @description Replaces every field, with these exceptions. A blank token means
+         *     "keep whatever's already saved" rather than "clear it" — the only
          *     sensible behavior for a field the browser is never shown the
-         *     current value of. The GitHub App installations are the other
-         *     exception: they change only when `githubAppInstallationId` differs
-         *     from `previousGithubAppInstallationId`. Saving triggers that user's
+         *     current value of. An omitted `renovateAuthors` keeps the saved
+         *     list. The GitHub App installations change only when
+         *     `githubAppInstallationId` differs from
+         *     `previousGithubAppInstallationId`. Saving triggers that user's
          *     dashboard to start refreshing from the new configuration. The
          *     response holds what is saved afterwards, as a following
          *     `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
@@ -3065,7 +3066,8 @@ export interface components {
          *     A blank `githubToken` or `forgejoToken` keeps whatever token is
          *     already saved for that forge rather than clearing it — this is
          *     the only way to update the username fields without having to
-         *     resubmit a token you don't want to re-paste. A user can have several
+         *     resubmit a token you don't want to re-paste. An omitted
+         *     `renovateAuthors` keeps the saved list too. A user can have several
          *     GitHub App installations saved, and a client may not have read the
          *     latest list, so a save says what it changes:
          *     previousGithubAppInstallationId is the ID the client last saw saved,
@@ -3118,13 +3120,14 @@ export interface components {
             forgejoUsername?: string;
             renovateRebaseLabel?: string;
             /**
-             * @description Replaces the saved list. Entries are trimmed; blanks and
-             *     repeats (ignoring case) are dropped. Omitted or empty clears it.
+             * @description Replaces the saved list; an empty one clears it, and omitting the
+             *     property keeps it. Entries are trimmed; blanks and repeats
+             *     (ignoring case) are dropped.
              */
             renovateAuthors?: string[];
             /**
-             * @description Replaces the saved choice; omitted means false, like
-             *     `renovateAuthors`, so a form sends it on every save. See
+             * @description Replaces the saved choice; omitted means false, so a form sends
+             *     it on every save. See
              *     SettingsResponse.hideDependencyDashboard.
              */
             hideDependencyDashboard?: boolean;
