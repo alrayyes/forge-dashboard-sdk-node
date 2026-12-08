@@ -4800,6 +4800,51 @@ export interface components {
             /** @description The GitHub App installations that did not answer this refresh while the forge itself did (reachable is true). Each one's pull requests and issues keep the last rows read, and the other installations load as usual. Set only for GitHub, and only when more than one installation is read. Omitted when every installation answered. */
             failedInstallations?: components["schemas"]["FailedInstallation"][];
             capabilities: components["schemas"]["ForgeCapabilities"];
+            actionLock?: components["schemas"]["ActionLock"];
+        };
+        /**
+         * @description Which of the forge's actions can't run when this response is built,
+         *     and why. Omitted when none are locked. It comes from the same rule as
+         *     each pull request's `allowedActions`, so a client locks by this and
+         *     not by `reachable`, which only says whether the last refresh
+         *     succeeded.
+         *
+         *     A refresh refused as `rate_limited` that reports its budgets locks
+         *     only what the spent ones block, and the rows stay marked as an earlier
+         *     answer by `staleSince`. A forge that did not answer, or refused
+         *     without reporting a budget, locks everything.
+         *
+         *     This is the forge as a whole. After a refresh that failed for an
+         *     unknown reason it stays `all`, while a pull request in a repository
+         *     read since (no `staleSince`) is not locked in its `allowedActions`.
+         *
+         *     It is per entry in `forges`, which is one per host. A pull request
+         *     names only its forge kind, so an action in `allowedActions` is locked
+         *     only when every host of the kind locks it.
+         */
+        ActionLock: {
+            /**
+             * @description `all` locks every action, `rest` the actions that spend the REST
+             *     budget, `graphql` those that spend the GraphQL budget.
+             */
+            scope: string;
+            /**
+             * @description `rate_limited` when a spent budget is the reason,
+             *     `forge_unreachable` when the forge can't be asked.
+             */
+            code: string;
+            /**
+             * @description The locked actions, named as `AllowedAction.action`. It lists
+             *     every action the lock covers, whether or not any pull request
+             *     offers it now.
+             */
+            actions: string[];
+            /**
+             * Format: date-time
+             * @description Only with `rate_limited`: the first reset among the spent budgets,
+             *     when something unlocks.
+             */
+            resetsAt?: string;
         };
         /** @description The facts about a forge's last failed or missed refresh. What kind of error it was is ForgeHealth.errorKind, once the forge is shown as down. */
         ForgeFailure: {
@@ -5171,8 +5216,8 @@ export interface components {
              * @description True while `checks`, `ci` and `mergeStatus` were read before a
              *     delivery the server trusts said they moved, and the pull request
              *     is being read again. A check delivery sets it, and so does a push
-             *     to the pull request's head branch or a review that states a
-             *     verdict, once the forge's comparisons of that kind are proven.
+             *     to the pull request's head or base branch or a review that states
+             *     a verdict, once the forge's comparisons of that kind are proven.
              *     Those values are not guessed from the delivery; a client
              *     shouldn't present them as final. A fact only; the client decides
              *     how to say it. Left out when false, and ends when the read
@@ -5774,6 +5819,9 @@ export interface components {
                  *     isn't known yet (its version unread) sets neither: the action
                  *     stays open and the forge's own refusal answers a click. An action
                  *     already blocked for its own reason keeps that reason.
+                 *
+                 *     `rate_limited` is on an action that spends a budget which is
+                 *     used up (see `ForgeHealth.actionLock`).
                  */
                 code: string;
                 /** @description Plain words, safe to show a person. */
@@ -6280,9 +6328,12 @@ export interface components {
             latestRelease: components["schemas"]["MainBranchRelease"] | null;
             /**
              * Format: date-time
-             * @description Set when this row is the last known one because its forge couldn't
-             *     be read or its rate limit is spent: the time it was last fetched.
-             *     Null otherwise. A client offers no write on a stale row.
+             * @description Set when this row is the last known one because its forge, its
+             *     installation or its repository couldn't be read, or the rate limit
+             *     is spent: the time it was last fetched. Null otherwise. The forge's
+             *     `actionLock` covers the forge as a whole. A row can be stale while
+             *     `actionLock` is absent, such as when one installation failed, so its
+             *     absence is not permission to write to a stale row's repository.
              */
             staleSince: string | null;
             advisories?: components["schemas"]["Advisories"];
