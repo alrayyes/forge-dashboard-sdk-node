@@ -4966,7 +4966,7 @@ export interface components {
         };
         WebhookFactComparison: {
             forge: components["schemas"]["Forge"];
-            /** @description The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`. */
+            /** @description The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`. */
             kind: string;
             /** @description Comparisons where the read said what the fact said. */
             agreed: number;
@@ -6381,6 +6381,15 @@ export interface components {
              */
             staleSince: string | null;
             advisories?: components["schemas"]["Advisories"];
+            /**
+             * @description True while `status` and `checks` were read before a check delivery
+             *     the server trusts said they moved, and the branch is being read
+             *     again. Those values are not guessed from the delivery; a client
+             *     shouldn't present them as final. A fact only; the client decides
+             *     how to say it. Left out when false, and ends when the read arrives
+             *     or five minutes after the first delivery.
+             */
+            rechecking?: boolean;
         };
         /**
          * @description The open dependency advisories on a repository's default branch, read
