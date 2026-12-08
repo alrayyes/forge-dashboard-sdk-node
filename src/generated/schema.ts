@@ -3819,6 +3819,16 @@ export interface components {
          *     counted twice, and a pipeline where every passed check was skipped can
          *     read as skipped.
          *
+         *     `queued` says how many of the `waiting` checks are known not to have
+         *     started. It never exceeds `waiting`: it is inside `waiting`, as
+         *     `skipped` is inside `passed`, so it adds nothing to the total. A
+         *     waiting check outside it may be queued or running, and a required
+         *     check nothing has reported is never in it. On GitHub it counts check
+         *     runs that are queued, pending, waiting or requested, not pending or
+         *     expected commit statuses. On Forgejo it counts the jobs that their own
+         *     status, or their run's, says are waiting or blocked, not a pending
+         *     status from external CI or a job that can't be read.
+         *
          *     On GitHub the counts come from the same rollup as the overall state,
          *     for a pull request and a branch alike; on Forgejo a pull request counts
          *     the statuses of the combined commit status, which only say pending, and
@@ -3855,6 +3865,12 @@ export interface components {
             running: number;
             waiting: number;
             failed: number;
+            /**
+             * @description How many of the `waiting` checks are known not to have started.
+             *     Never more than `waiting`. Absent when none are. A newer field, so
+             *     a client treats a missing one as 0.
+             */
+            queued?: number;
             skipped: number;
             unknown: number;
             /**
