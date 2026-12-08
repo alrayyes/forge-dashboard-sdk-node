@@ -253,15 +253,25 @@ export interface paths {
         get: operations["getSettings"];
         /**
          * Save the signed-in user's forge configuration
-         * @description Replaces every field, with these exceptions. A blank token means
-         *     "keep whatever's already saved" rather than "clear it" — the only
-         *     sensible behavior for a field the browser is never shown the
-         *     current value of. An omitted `renovateAuthors` keeps the saved
-         *     list. The GitHub App installations change only when
-         *     `githubAppInstallationId` differs from
-         *     `previousGithubAppInstallationId`. Saving triggers that user's
-         *     dashboard to start refreshing from the new configuration. The
-         *     response holds what is saved afterwards, as a following
+         * @description Changes only the fields the request sends. An omitted field, or one
+         *     sent as `null`, keeps what is saved; an empty string, an empty list
+         *     or `false` clears it. A blank token is the exception: it keeps the
+         *     saved one too, since the browser is never shown the current value.
+         *     The GitHub App installations change only when
+         *     `githubAppInstallationId` is sent and differs from
+         *     `previousGithubAppInstallationId`.
+         *
+         *     When the save changes a token, a username, `forgejoUrl` or an
+         *     installation, the dashboard rebuilds its forge connections and
+         *     starts refreshing from them. Any other save keeps the running
+         *     connections, and open dashboard streams are told the new choices.
+         *     Two saves rebuild without such a change. One comes after any rebuild
+         *     that failed, whatever asked for it. The other sends a token, a
+         *     username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+         *     App installation is in use, so a permission accepted on GitHub is
+         *     read at once.
+         *
+         *     The response holds what is saved afterwards, as a following
          *     `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
          *     differ from the one sent.
          *
@@ -362,7 +372,7 @@ export interface paths {
         /**
          * Save the signed-in user's own time zone
          * @description A dedicated, instant save, not routed through PUT /api/v1/settings,
-         *     which replaces every other field. Exists for browsers that report
+         *     which doesn't take the time zone. Exists for browsers that report
          *     UTC to every page, such as Firefox with fingerprint resistance.
          */
         put: operations["setTimezone"];
@@ -3093,17 +3103,15 @@ export interface components {
             timezone: string;
         };
         /**
-         * @description Replaces the signed-in user's saved GitHub/Forgejo configuration.
-         *     A blank `githubToken` or `forgejoToken` keeps whatever token is
-         *     already saved for that forge rather than clearing it — this is
-         *     the only way to update the username fields without having to
-         *     resubmit a token you don't want to re-paste. An omitted
-         *     `renovateAuthors` keeps the saved list too. A user can have several
-         *     GitHub App installations saved, and a client may not have read the
-         *     latest list, so a save says what it changes:
-         *     previousGithubAppInstallationId is the ID the client last saw saved,
-         *     and githubAppInstallationId the one it wants in its place. When the
-         *     two are equal, an omitted one counting as 0, no installation changes.
+         * @description Changes the signed-in user's saved GitHub/Forgejo configuration. A
+         *     property left out keeps what is saved, and an empty value clears it,
+         *     except a blank `githubToken` or `forgejoToken`, which keeps the
+         *     saved token. A user can have several GitHub App installations saved,
+         *     and a client may not have read the latest list, so a save says what
+         *     it changes: previousGithubAppInstallationId is the ID the client
+         *     last saw saved, and githubAppInstallationId the one it wants in its
+         *     place. When githubAppInstallationId is omitted, or the two are equal
+         *     (an omitted previous one counting as 0), no installation changes.
          *     When they differ, the previous one is removed, if it is still saved,
          *     and no other. Then the new one, unless it is 0 or already saved,
          *     enabled or suspended, is added as the first. Sending the same save
@@ -3113,17 +3121,17 @@ export interface components {
          *     here at all — see PUT /api/v1/settings/theme.
          */
         SettingsRequest: {
-            githubToken?: string;
-            githubUsername?: string;
+            githubToken?: string | null;
+            githubUsername?: string | null;
             /**
              * Format: int64
              * @description The installation wanted in place of
-             *     previousGithubAppInstallationId, 0 or omitted for none. On its own
-             *     0 removes nothing. A negative or non-integer value is a 400 naming
+             *     previousGithubAppInstallationId, 0 for none. Omitted changes no
+             *     installation. On its own 0 removes nothing. A negative or non-integer value is a 400 naming
              *     this field, as is one that would add an installation on a server
              *     with no GitHub App configured.
              */
-            githubAppInstallationId?: number;
+            githubAppInstallationId?: number | null;
             /**
              * Format: int64
              * @description The installation ID the client last saw saved, as
@@ -3133,7 +3141,7 @@ export interface components {
              *     githubAppInstallationId differs from it. A negative or
              *     non-integer value is a 400 naming this field.
              */
-            previousGithubAppInstallationId?: number;
+            previousGithubAppInstallationId?: number | null;
             /**
              * @description Required, once the save is merged with what is already stored,
              *     whenever a Forgejo token or username is set. That depends on
@@ -3146,32 +3154,31 @@ export interface components {
              *     400 naming `forgejoUrl`, and nothing is saved. The error never
              *     repeats the URL.
              */
-            forgejoUrl?: string;
-            forgejoToken?: string;
-            forgejoUsername?: string;
-            renovateRebaseLabel?: string;
+            forgejoUrl?: string | null;
+            forgejoToken?: string | null;
+            forgejoUsername?: string | null;
+            renovateRebaseLabel?: string | null;
             /**
              * @description Replaces the saved list; an empty one clears it, and omitting the
              *     property keeps it. Entries are trimmed; blanks and repeats
              *     (ignoring case) are dropped.
              */
-            renovateAuthors?: string[];
+            renovateAuthors?: string[] | null;
             /**
-             * @description Replaces the saved choice; omitted means false, so a form sends
-             *     it on every save. See
+             * @description Replaces the saved choice; omitting the property keeps it. See
              *     SettingsResponse.hideDependencyDashboard.
              */
-            hideDependencyDashboard?: boolean;
+            hideDependencyDashboard?: boolean | null;
             /**
-             * @description Replaces the saved list; omitted or empty clears it. Entries are
-             *     trimmed; blanks and repeats (ignoring case) are dropped. Each
+             * @description Replaces the saved list; an empty one clears it, and omitting the
+             *     property keeps it. Entries are trimmed; blanks and repeats (ignoring case) are dropped. Each
              *     must compile as a Go RE2 regular expression: one that does not
              *     is a 400 naming `ignoredTitles` and the entry, with the reason in
              *     plain words ("ignoredTitles entry 2, "(": missing closing )"),
              *     and nothing is saved. More than 20 entries, or an entry over 200
              *     characters, is a 400 too. See SettingsResponse.ignoredTitles.
              */
-            ignoredTitles?: string[];
+            ignoredTitles?: string[] | null;
         };
         StartForgejoConnectionRequest: {
             /**
