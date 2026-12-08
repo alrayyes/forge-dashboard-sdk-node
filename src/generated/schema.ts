@@ -2477,7 +2477,10 @@ export interface paths {
          *     with no token and only at a public address, and a redirect off that list
          *     is refused. Without `kind=avatar` they answer 403 like any other host.
          *     An avatar link on an allowed host that redirects to one of the four is
-         *     followed there under the same rules.
+         *     followed there under the same rules. All of this is on by default. With
+         *     the server's `FEDERATED_AVATARS=off`, no request goes to the four hosts
+         *     and such an avatar answers 403, except that a saved instance on one of
+         *     them still serves its own images.
          *
          *     The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
          *     host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
@@ -2667,7 +2670,7 @@ export interface paths {
          * How often reads agreed and differed with webhook facts
          * @description What a webhook delivery says is compared with a later read of the
          *     forge before anything is shown from it. This reports those
-         *     comparisons since `since`, which is when the server last started: for
+         *     comparisons for the connections in use, since `since`: for
          *     each forge and `kind` of fact, how many agreed, how many differed and
          *     which fields differed. A forge and kind never compared has no row,
          *     which is not agreement.
@@ -2675,8 +2678,10 @@ export interface paths {
          *     A check fact is counted as agreeing once however many reads meet it,
          *     and counts as differing only against a read of the same run attempt,
          *     once for each such read. A comment on an issue is `issueComment`,
-         *     apart from `comment` on a pull request. Saving settings keeps the
-         *     counts. They live in memory, and reading them calls no forge.
+         *     apart from `comment` on a pull request. The counts are saved, so a
+         *     restart keeps them. Another connection to a forge starts from zero, and
+         *     so does a kind whose comparison a release changed. Reading them calls
+         *     no forge.
          */
         get: operations["getWebhookFactStats"];
         put?: never;
@@ -4890,7 +4895,7 @@ export interface components {
         WebhookFactStats: {
             /**
              * Format: date-time
-             * @description When counting began, which is when the server last started.
+             * @description When the oldest count reported began, or when the server started if there is none.
              */
             since: string;
             /** @description One row per forge and kind that has been compared, ordered by forge and kind. */
@@ -7520,14 +7525,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. */
+            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description No valid session cookie was presented. */
+            /** @description An API token was presented without a session cookie, and it is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7637,14 +7642,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. */
+            /** @description Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description No valid session cookie was presented. */
+            /** @description An API token was presented without a session cookie, and it is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7667,14 +7672,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. */
+            /** @description Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description No valid session cookie was presented. */
+            /** @description An API token was presented without a session cookie, and it is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7942,14 +7947,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored. */
+            /** @description Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored. */
             303: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description No valid session cookie was presented. */
+            /** @description An API token was presented without a session cookie, and it is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11439,7 +11444,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The comparisons since the server started. */
+            /** @description The comparisons for the connections in use. */
             200: {
                 headers: {
                     [name: string]: unknown;
