@@ -4526,10 +4526,12 @@ export interface components {
             hideDependencyDashboard: components["schemas"]["Dashboard"]["hideDependencyDashboard"];
             ignoredTitlesSet: components["schemas"]["Dashboard"]["ignoredTitlesSet"];
             navCounts: components["schemas"]["NavCounts"];
+            countsByKind?: components["schemas"]["CountsByKind"];
             repos: components["schemas"]["Dashboard"]["repos"];
             webhookOriginProblem?: components["schemas"]["Dashboard"]["webhookOriginProblem"];
             hiddenDrafts: components["schemas"]["Dashboard"]["hiddenDrafts"];
             hiddenDraftsByPage: components["schemas"]["HiddenDraftCounts"];
+            hiddenDraftsByKind?: components["schemas"]["HiddenDraftsByKind"];
             hiddenPullRequests: components["schemas"]["Dashboard"]["hiddenPullRequests"];
             autoMerged: components["schemas"]["Dashboard"]["autoMerged"];
             queuedActions: components["schemas"]["Dashboard"]["queuedActions"];
@@ -6009,7 +6011,8 @@ export interface components {
             url: string;
         };
         /**
-         * @description A pull request page's numbers. `running`, `failed`, `passed` and
+         * @description The numbers for one group of pull requests. `running`, `failed`,
+         *     `passed` and
          *     `cancelled` count the pull requests whose CI is pending, failing,
          *     succeeded and cancelled, and `noChecks` those with no checks at all.
          *     One held for workflow approval is in `total` only, so the numbers
@@ -6017,7 +6020,7 @@ export interface components {
          *     on `passed`. All seven are always present.
          */
         NavPullRequestCount: {
-            /** @description How many pull requests the page lists. */
+            /** @description How many pull requests are in the group. */
             total: number;
             /** @description How many of them have CI that is still pending. */
             running: number;
@@ -6044,8 +6047,8 @@ export interface components {
             noChecks: number;
             /**
              * @description How many of the `passed` ones are behind their base branch, with
-             *     something left to merge. Counted on the Bots page only, so
-             *     `0` on the others. Beside `passed`, not part of the sum.
+             *     something left to merge. Counted for `dependency` pull
+             *     requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
              */
             behind: number;
         };
@@ -6058,7 +6061,33 @@ export interface components {
             total: number;
         };
         /**
-         * @description The numbers behind the navigation badges, counted from what the
+         * @description The board's numbers by the data they count, so a client decides where
+         *     each is shown. Pull requests are grouped by their `kind`, and leave out
+         *     ignored repos, drafts and hidden pull requests whatever `includeDrafts`
+         *     and `includeHidden` ask for. Always present, with zeros when there is
+         *     nothing. Main branches aren't counted: a client counts the rows.
+         */
+        CountsByKind: {
+            regular: components["schemas"]["NavPullRequestCount"];
+            dependency: components["schemas"]["NavPullRequestCount"];
+            release: components["schemas"]["NavPullRequestCount"];
+            issues: components["schemas"]["NavIssueCount"];
+        };
+        /**
+         * @description How many draft pull requests the board left out, by `kind`. Always
+         *     present, with zeros when there is nothing hidden or the request set
+         *     `includeDrafts=true`.
+         */
+        HiddenDraftsByKind: {
+            regular: number;
+            dependency: number;
+            release: number;
+        };
+        /**
+         * @description `countsByKind` under older names, kept while an open page still reads
+         *     them. A new client reads `countsByKind`.
+         *
+         *     The numbers behind the navigation badges, counted from what the
          *     board shows by default, so they match each page when it opens. Pull
          *     requests leave out ignored repos, draft pull requests and hidden pull
          *     requests whatever `includeDrafts` and `includeHidden` ask for, so the
@@ -6078,7 +6107,10 @@ export interface components {
             bots: components["schemas"]["NavPullRequestCount"];
         };
         /**
-         * @description How many draft pull requests the board left out, per page that lists
+         * @description `hiddenDraftsByKind` under older names, kept while an open page still
+         *     reads them. A new client reads `hiddenDraftsByKind`.
+         *
+         *     How many draft pull requests the board left out, per page that lists
          *     them: release pull requests under `releases`, Dependabot and Renovate
          *     under `bots`, the rest under `pullRequests`, the same split as
          *     `navCounts`. A page shows its Show drafts button only when its own
@@ -6152,6 +6184,13 @@ export interface components {
              */
             firstRefreshDone: boolean;
             navCounts: components["schemas"]["NavCounts"];
+            countsByKind?: components["schemas"]["CountsByKind"];
+            /**
+             * @description `mainBranches` under an older name, kept while an open page still
+             *     reads it. A new client reads `mainBranches`. The MCP
+             *     `get_dashboard` tool leaves it out.
+             */
+            mainBranchPage: components["schemas"]["MainBranches"];
             /**
              * @description What `GET /api/v1/main-branches` answers, from the same snapshot and
              *     with the same ignore list, so the Main branches page redraws from
@@ -6159,7 +6198,7 @@ export interface components {
              *     while the stream is down or just back.
              *     Always present.
              */
-            mainBranchPage: components["schemas"]["MainBranches"];
+            mainBranches?: components["schemas"]["MainBranches"];
             /**
              * Format: date-time
              * @description When this snapshot was refreshed, not when it was requested.
@@ -6197,6 +6236,11 @@ export interface components {
              *     drafts that belong on another page.
              */
             hiddenDraftsByPage: components["schemas"]["HiddenDraftCounts"];
+            /**
+             * @description `hiddenDrafts` split by pull request `kind`, so a client works out
+             *     where each draft would show.
+             */
+            hiddenDraftsByKind?: components["schemas"]["HiddenDraftsByKind"];
             /**
              * @description How many pull requests the user hid that are still open and not
              *     expired. Always present, so a client can render "Hidden (N)"
