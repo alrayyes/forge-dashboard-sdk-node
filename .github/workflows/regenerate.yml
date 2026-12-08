@@ -8,17 +8,54 @@ on:
   # families' own trigger-only-on-spec-change fix.
   repository_dispatch:
     types: [openapi-spec-updated]
+  # These two only bring an open regeneration pull request that fell behind
+  # main up to date (scripts/regeneration-needed.sh); they never open one.
+  # The schedule covers merges made with GITHUB_TOKEN (Dependabot's), which
+  # fire no push event, and a pull request opened already behind.
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/15 * * * *"
 
 permissions:
   contents: write
   pull-requests: write
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      needed: ${{ steps.gate.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        run: ./scripts/regeneration-needed.sh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
   regenerate:
+    needs: gate
+    if: needs.gate.outputs.needed == 'true'
+    # On the job, not the workflow, so a run the gate turns away can't replace
+    # a queued regeneration.
+    concurrency:
+      group: regenerate-spec
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Current main, not the commit that was main when the run queued.
+          ref: main
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.3"

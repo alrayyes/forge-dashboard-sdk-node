@@ -24,6 +24,8 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: test the hook tool runner
         run: ./scripts/test-hook-tool.sh
+      - name: Test the regeneration gate
+        run: ./scripts/regeneration-needed.test.sh
       - name: typecheck
         run: bun run typecheck
       - name: test
