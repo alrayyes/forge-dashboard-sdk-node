@@ -1188,6 +1188,11 @@ export interface paths {
          *     `already_merged` / `already_closed`. If the re-read itself fails,
          *     the original forge error is returned with `code: unknown`.
          *
+         *     `expectedHeadSha` pins the merge to the commit the caller looked at:
+         *     GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+         *     is a different commit, nothing is merged and the answer is 409
+         *     `head_moved`. Without the field the current head is merged.
+         *
          *     An empty pull request, whose branch is already on the target, has no
          *     `merge` in `allowedActions`. A Merge posted for one anyway
          *     gets 409 `already_up_to_date` from this server, which never asks the
@@ -1219,7 +1224,9 @@ export interface paths {
          * Arm auto-merge on a pull request, on the signed-in user's behalf
          * @description Forgejo: this app keeps the intent itself and merges the pull
          *     request from its background pass once its checks pass (Forgejo's
-         *     own scheduled merge has no way to read its state back). Nothing is
+         *     own scheduled merge has no way to read its state back). That merge
+         *     names the head whose checks it read, so a push in between is not
+         *     merged unchecked: the pass tries again later. Nothing is
          *     sent to the forge now. The intent is stored per signed-in user and
          *     pull request, and the pull request then reports
          *     `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -3633,6 +3640,13 @@ export interface components {
              * @default false
              */
             deleteBranch: boolean;
+            /**
+             * @description The `PullRequest.headSha` the caller looked at, in full. When
+             *     the head is a different commit, nothing is merged and the
+             *     answer is 409 `head_moved`. Left out or empty, the current
+             *     head is merged.
+             */
+            expectedHeadSha?: string;
         };
         /** @description What a merge that asked for `deleteBranch` did besides merging. */
         PullRequestMergeResult: {
@@ -5852,10 +5866,51 @@ export interface components {
             /** @description The author's profile page on the forge, built by the server from the forge's own web address. Empty when there is nothing to link to, such as a deleted account. */
             authorUrl: string;
             labels: components["schemas"]["Label"][];
+            /**
+             * @description The milestone the issue is in, or null when it is in none. It comes
+             *     with the issue list, so it costs the forge no request per issue.
+             */
+            milestone: components["schemas"]["Milestone"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        Milestone: {
+            /**
+             * @description The number in the milestone's own address. GitHub numbers
+             *     milestones per repository. Forgejo's is the milestone's ID, unique
+             *     across the instance.
+             */
+            number: number;
+            /** @example v2.0 */
+            title: string;
+            /** @enum {string} */
+            state: "open" | "closed";
+            /**
+             * Format: date
+             * @description The due date as a calendar date, or null when there is none. It is
+             *     the date the forge holds, so show it as it is and don't convert it
+             *     to another timezone.
+             * @example 2026-03-31
+             */
+            dueOn: string | null;
+            /**
+             * @description Open items in the milestone. The forge counts pull requests as well
+             *     as issues, so it can be more than the issues listed. Both counts
+             *     are as of the last time one of the milestone's issues was read. A
+             *     GitHub poll between full reads asks only for changed issues, so a
+             *     pull request joining, leaving or closing moves the counts only once
+             *     one of those issues is read again.
+             */
+            openCount: number;
+            /** @description Closed items in the milestone, pull requests included. */
+            closedCount: number;
+            /**
+             * Format: uri
+             * @description The milestone's page on its forge.
+             */
+            url: string;
         };
         /**
          * @description A pull request page's numbers. `running`, `failed`, `passed` and
@@ -8517,7 +8572,9 @@ export interface operations {
              *     refused and the re-read says why. `code` is one of
              *     `already_merged`, `already_closed`, `not_mergeable`, `conflict`,
              *     `behind`, `checks_pending`, `checks_failing`,
-             *     `blocked_by_protection`, `stacked` or `status_unknown`.
+             *     `blocked_by_protection`, `stacked`, `status_unknown` or
+             *     `head_moved`. `head_moved` means the request's
+             *     `expectedHeadSha` is no longer the head.
              */
             409: {
                 headers: {
