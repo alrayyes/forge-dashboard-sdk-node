@@ -7653,6 +7653,8 @@ components:
           $ref: "#/components/schemas/Dashboard/properties/ignoredTitlesSet"
         navCounts:
           $ref: "#/components/schemas/NavCounts"
+        countsByKind:
+          $ref: "#/components/schemas/CountsByKind"
         repos:
           $ref: "#/components/schemas/Dashboard/properties/repos"
         webhookOriginProblem:
@@ -7661,6 +7663,8 @@ components:
           $ref: "#/components/schemas/Dashboard/properties/hiddenDrafts"
         hiddenDraftsByPage:
           $ref: "#/components/schemas/HiddenDraftCounts"
+        hiddenDraftsByKind:
+          $ref: "#/components/schemas/HiddenDraftsByKind"
         hiddenPullRequests:
           $ref: "#/components/schemas/Dashboard/properties/hiddenPullRequests"
         autoMerged:
@@ -8045,6 +8049,58 @@ components:
             installation is read. Omitted when every installation answered.
         capabilities:
           $ref: "#/components/schemas/ForgeCapabilities"
+        actionLock:
+          $ref: "#/components/schemas/ActionLock"
+
+    ActionLock:
+      type: object
+      required: [scope, code, actions]
+      description: |
+        Which of the forge's actions can't run when this response is built,
+        and why. Omitted when none are locked. It comes from the same rule as
+        each pull request's `allowedActions`, so a client locks by this and
+        not by `reachable`, which only says whether the last refresh
+        succeeded.
+
+        A refresh refused as `rate_limited` that reports its budgets locks
+        only what the spent ones block, and the rows stay marked as an earlier
+        answer by `staleSince`. A forge that did not answer, or refused
+        without reporting a budget, locks everything.
+
+        This is the forge as a whole. After a refresh that failed for an
+        unknown reason it stays `all`, while a pull request in a repository
+        read since (no `staleSince`) is not locked in its `allowedActions`.
+
+        It is per entry in `forges`, which is one per host. A pull request
+        names only its forge kind, so an action in `allowedActions` is locked
+        only when every host of the kind locks it.
+      properties:
+        scope:
+          type: string
+          description: |
+            `all` locks every action, `rest` the actions that spend the REST
+            budget, `graphql` those that spend the GraphQL budget.
+          x-extensible-enum: [all, rest, graphql]
+        code:
+          type: string
+          description: |
+            `rate_limited` when a spent budget is the reason,
+            `forge_unreachable` when the forge can't be asked.
+          x-extensible-enum: [rate_limited, forge_unreachable]
+        actions:
+          type: array
+          items:
+            type: string
+          description: |
+            The locked actions, named as `AllowedAction.action`. It lists
+            every action the lock covers, whether or not any pull request
+            offers it now.
+        resetsAt:
+          type: string
+          format: date-time
+          description: |
+            Only with `rate_limited`: the first reset among the spent budgets,
+            when something unlocks.
 
     ForgeFailure:
       type: object
@@ -8324,7 +8380,7 @@ components:
             The kind of fact. Open-ended, so a new kind is not a breaking
             change; today `check`, `push`, `review`, `comment`, `issueComment`,
             `release`, `releaseRemoved`, `advisory`, `branchRule`,
-            `visibility`, `pullRequestClosed`, `pullRequestMerged`,
+            `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`,
             `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`,
             `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
         agreed:
@@ -8743,8 +8799,8 @@ components:
             True while `checks`, `ci` and `mergeStatus` were read before a
             delivery the server trusts said they moved, and the pull request
             is being read again. A check delivery sets it, and so does a push
-            to the pull request's head branch or a review that states a
-            verdict, once the forge's comparisons of that kind are proven.
+            to the pull request's head or base branch or a review that states
+            a verdict, once the forge's comparisons of that kind are proven.
             Those values are not guessed from the delivery; a client
             shouldn't present them as final. A fact only; the client decides
             how to say it. Left out when false, and ends when the read
@@ -9458,6 +9514,9 @@ components:
                 isn't known yet (its version unread) sets neither: the action
                 stays open and the forge's own refusal answers a click. An action
                 already blocked for its own reason keeps that reason.
+
+                `rate_limited` is on an action that spends a budget which is
+                used up (see `ForgeHealth.actionLock`).
               x-extensible-enum:
                 - already_up_to_date
                 - conflict
@@ -9471,6 +9530,7 @@ components:
                 - dependabot_unavailable
                 - rerun_unsupported
                 - forge_unreachable
+                - rate_limited
                 - status_unknown
             message:
               type: string
@@ -9514,6 +9574,7 @@ components:
             - dependabot_unavailable
             - rerun_unsupported
             - forge_unreachable
+            - rate_limited
             - status_unknown
         message:
           type: string
@@ -9730,7 +9791,8 @@ components:
       type: object
       required: [total, running, failed, passed, cancelled, noChecks, behind]
       description: |
-        A pull request page's numbers. `running`, `failed`, `passed` and
+        The numbers for one group of pull requests. `running`, `failed`,
+        `passed` and
         `cancelled` count the pull requests whose CI is pending, failing,
         succeeded and cancelled, and `noChecks` those with no checks at all.
         One held for workflow approval is in `total` only, so the numbers
@@ -9740,7 +9802,7 @@ components:
         total:
           type: integer
           minimum: 0
-          description: How many pull requests the page lists.
+          description: How many pull requests are in the group.
         running:
           type: integer
           minimum: 0
@@ -9776,8 +9838,8 @@ components:
           minimum: 0
           description: |
             How many of the `passed` ones are behind their base branch, with
-            something left to merge. Counted on the Bots page only, so
-            `0` on the others. Beside `passed`, not part of the sum.
+            something left to merge. Counted for `dependency` pull
+            requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
 
     NavIssueCount:
       type: object
@@ -9791,9 +9853,49 @@ components:
             `openIssueCount`. Issues have no failing state, so there is no
             `failed`.
 
+    CountsByKind:
+      type: object
+      description: |
+        The board's numbers by the data they count, so a client decides where
+        each is shown. Pull requests are grouped by their `kind`, and leave out
+        ignored repos, drafts and hidden pull requests whatever `includeDrafts`
+        and `includeHidden` ask for. Always present, with zeros when there is
+        nothing. Main branches aren't counted: a client counts the rows.
+      required: [regular, dependency, release, issues]
+      properties:
+        regular:
+          $ref: "#/components/schemas/NavPullRequestCount"
+        dependency:
+          $ref: "#/components/schemas/NavPullRequestCount"
+        release:
+          $ref: "#/components/schemas/NavPullRequestCount"
+        issues:
+          $ref: "#/components/schemas/NavIssueCount"
+
+    HiddenDraftsByKind:
+      type: object
+      description: |
+        How many draft pull requests the board left out, by `kind`. Always
+        present, with zeros when there is nothing hidden or the request set
+        `includeDrafts=true`.
+      required: [regular, dependency, release]
+      properties:
+        regular:
+          type: integer
+          minimum: 0
+        dependency:
+          type: integer
+          minimum: 0
+        release:
+          type: integer
+          minimum: 0
+
     NavCounts:
       type: object
       description: |
+        `countsByKind` under older names, kept while an open page still reads
+        them. A new client reads `countsByKind`.
+
         The numbers behind the navigation badges, counted from what the
         board shows by default, so they match each page when it opens. Pull
         requests leave out ignored repos, draft pull requests and hidden pull
@@ -9821,6 +9923,9 @@ components:
       type: object
       required: [pullRequests, releases, bots]
       description: |
+        `hiddenDraftsByKind` under older names, kept while an open page still
+        reads them. A new client reads `hiddenDraftsByKind`.
+
         How many draft pull requests the board left out, per page that lists
         them: release pull requests under `releases`, Dependabot and Renovate
         under `bots`, the rest under `pullRequests`, the same split as
@@ -9928,7 +10033,15 @@ components:
             lacks it should treat a missing flag as true (loaded).
         navCounts:
           $ref: "#/components/schemas/NavCounts"
+        countsByKind:
+          $ref: "#/components/schemas/CountsByKind"
         mainBranchPage:
+          $ref: "#/components/schemas/MainBranches"
+          description: |
+            `mainBranches` under an older name, kept while an open page still
+            reads it. A new client reads `mainBranches`. The MCP
+            `get_dashboard` tool leaves it out.
+        mainBranches:
           $ref: "#/components/schemas/MainBranches"
           description: |
             What `GET /api/v1/main-branches` answers, from the same snapshot and
@@ -9974,6 +10087,11 @@ components:
             `hiddenDrafts` split by the page that lists each draft, so a page
             reads its own number and never shows a Show drafts button for
             drafts that belong on another page.
+        hiddenDraftsByKind:
+          $ref: "#/components/schemas/HiddenDraftsByKind"
+          description: |
+            `hiddenDrafts` split by pull request `kind`, so a client works out
+            where each draft would show.
         hiddenPullRequests:
           type: integer
           minimum: 0
@@ -10167,11 +10285,23 @@ components:
           type: [string, "null"]
           format: date-time
           description: |
-            Set when this row is the last known one because its forge couldn't
-            be read or its rate limit is spent: the time it was last fetched.
-            Null otherwise. A client offers no write on a stale row.
+            Set when this row is the last known one because its forge, its
+            installation or its repository couldn't be read, or the rate limit
+            is spent: the time it was last fetched. Null otherwise. The forge's
+            `actionLock` covers the forge as a whole. A row can be stale while
+            `actionLock` is absent, such as when one installation failed, so its
+            absence is not permission to write to a stale row's repository.
         advisories:
           $ref: "#/components/schemas/Advisories"
+        rechecking:
+          type: boolean
+          description: |
+            True while `status` and `checks` were read before a check delivery
+            the server trusts said they moved, and the branch is being read
+            again. Those values are not guessed from the delivery; a client
+            shouldn't present them as final. A fact only; the client decides
+            how to say it. Left out when false, and ends when the read arrives
+            or five minutes after the first delivery.
 
     Advisories:
       type: object

@@ -4526,10 +4526,12 @@ export interface components {
             hideDependencyDashboard: components["schemas"]["Dashboard"]["hideDependencyDashboard"];
             ignoredTitlesSet: components["schemas"]["Dashboard"]["ignoredTitlesSet"];
             navCounts: components["schemas"]["NavCounts"];
+            countsByKind?: components["schemas"]["CountsByKind"];
             repos: components["schemas"]["Dashboard"]["repos"];
             webhookOriginProblem?: components["schemas"]["Dashboard"]["webhookOriginProblem"];
             hiddenDrafts: components["schemas"]["Dashboard"]["hiddenDrafts"];
             hiddenDraftsByPage: components["schemas"]["HiddenDraftCounts"];
+            hiddenDraftsByKind?: components["schemas"]["HiddenDraftsByKind"];
             hiddenPullRequests: components["schemas"]["Dashboard"]["hiddenPullRequests"];
             autoMerged: components["schemas"]["Dashboard"]["autoMerged"];
             queuedActions: components["schemas"]["Dashboard"]["queuedActions"];
@@ -4800,6 +4802,51 @@ export interface components {
             /** @description The GitHub App installations that did not answer this refresh while the forge itself did (reachable is true). Each one's pull requests and issues keep the last rows read, and the other installations load as usual. Set only for GitHub, and only when more than one installation is read. Omitted when every installation answered. */
             failedInstallations?: components["schemas"]["FailedInstallation"][];
             capabilities: components["schemas"]["ForgeCapabilities"];
+            actionLock?: components["schemas"]["ActionLock"];
+        };
+        /**
+         * @description Which of the forge's actions can't run when this response is built,
+         *     and why. Omitted when none are locked. It comes from the same rule as
+         *     each pull request's `allowedActions`, so a client locks by this and
+         *     not by `reachable`, which only says whether the last refresh
+         *     succeeded.
+         *
+         *     A refresh refused as `rate_limited` that reports its budgets locks
+         *     only what the spent ones block, and the rows stay marked as an earlier
+         *     answer by `staleSince`. A forge that did not answer, or refused
+         *     without reporting a budget, locks everything.
+         *
+         *     This is the forge as a whole. After a refresh that failed for an
+         *     unknown reason it stays `all`, while a pull request in a repository
+         *     read since (no `staleSince`) is not locked in its `allowedActions`.
+         *
+         *     It is per entry in `forges`, which is one per host. A pull request
+         *     names only its forge kind, so an action in `allowedActions` is locked
+         *     only when every host of the kind locks it.
+         */
+        ActionLock: {
+            /**
+             * @description `all` locks every action, `rest` the actions that spend the REST
+             *     budget, `graphql` those that spend the GraphQL budget.
+             */
+            scope: string;
+            /**
+             * @description `rate_limited` when a spent budget is the reason,
+             *     `forge_unreachable` when the forge can't be asked.
+             */
+            code: string;
+            /**
+             * @description The locked actions, named as `AllowedAction.action`. It lists
+             *     every action the lock covers, whether or not any pull request
+             *     offers it now.
+             */
+            actions: string[];
+            /**
+             * Format: date-time
+             * @description Only with `rate_limited`: the first reset among the spent budgets,
+             *     when something unlocks.
+             */
+            resetsAt?: string;
         };
         /** @description The facts about a forge's last failed or missed refresh. What kind of error it was is ForgeHealth.errorKind, once the forge is shown as down. */
         ForgeFailure: {
@@ -4919,7 +4966,7 @@ export interface components {
         };
         WebhookFactComparison: {
             forge: components["schemas"]["Forge"];
-            /** @description The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`. */
+            /** @description The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`. */
             kind: string;
             /** @description Comparisons where the read said what the fact said. */
             agreed: number;
@@ -5171,8 +5218,8 @@ export interface components {
              * @description True while `checks`, `ci` and `mergeStatus` were read before a
              *     delivery the server trusts said they moved, and the pull request
              *     is being read again. A check delivery sets it, and so does a push
-             *     to the pull request's head branch or a review that states a
-             *     verdict, once the forge's comparisons of that kind are proven.
+             *     to the pull request's head or base branch or a review that states
+             *     a verdict, once the forge's comparisons of that kind are proven.
              *     Those values are not guessed from the delivery; a client
              *     shouldn't present them as final. A fact only; the client decides
              *     how to say it. Left out when false, and ends when the read
@@ -5774,6 +5821,9 @@ export interface components {
                  *     isn't known yet (its version unread) sets neither: the action
                  *     stays open and the forge's own refusal answers a click. An action
                  *     already blocked for its own reason keeps that reason.
+                 *
+                 *     `rate_limited` is on an action that spends a budget which is
+                 *     used up (see `ForgeHealth.actionLock`).
                  */
                 code: string;
                 /** @description Plain words, safe to show a person. */
@@ -5961,7 +6011,8 @@ export interface components {
             url: string;
         };
         /**
-         * @description A pull request page's numbers. `running`, `failed`, `passed` and
+         * @description The numbers for one group of pull requests. `running`, `failed`,
+         *     `passed` and
          *     `cancelled` count the pull requests whose CI is pending, failing,
          *     succeeded and cancelled, and `noChecks` those with no checks at all.
          *     One held for workflow approval is in `total` only, so the numbers
@@ -5969,7 +6020,7 @@ export interface components {
          *     on `passed`. All seven are always present.
          */
         NavPullRequestCount: {
-            /** @description How many pull requests the page lists. */
+            /** @description How many pull requests are in the group. */
             total: number;
             /** @description How many of them have CI that is still pending. */
             running: number;
@@ -5996,8 +6047,8 @@ export interface components {
             noChecks: number;
             /**
              * @description How many of the `passed` ones are behind their base branch, with
-             *     something left to merge. Counted on the Bots page only, so
-             *     `0` on the others. Beside `passed`, not part of the sum.
+             *     something left to merge. Counted for `dependency` pull
+             *     requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
              */
             behind: number;
         };
@@ -6010,7 +6061,33 @@ export interface components {
             total: number;
         };
         /**
-         * @description The numbers behind the navigation badges, counted from what the
+         * @description The board's numbers by the data they count, so a client decides where
+         *     each is shown. Pull requests are grouped by their `kind`, and leave out
+         *     ignored repos, drafts and hidden pull requests whatever `includeDrafts`
+         *     and `includeHidden` ask for. Always present, with zeros when there is
+         *     nothing. Main branches aren't counted: a client counts the rows.
+         */
+        CountsByKind: {
+            regular: components["schemas"]["NavPullRequestCount"];
+            dependency: components["schemas"]["NavPullRequestCount"];
+            release: components["schemas"]["NavPullRequestCount"];
+            issues: components["schemas"]["NavIssueCount"];
+        };
+        /**
+         * @description How many draft pull requests the board left out, by `kind`. Always
+         *     present, with zeros when there is nothing hidden or the request set
+         *     `includeDrafts=true`.
+         */
+        HiddenDraftsByKind: {
+            regular: number;
+            dependency: number;
+            release: number;
+        };
+        /**
+         * @description `countsByKind` under older names, kept while an open page still reads
+         *     them. A new client reads `countsByKind`.
+         *
+         *     The numbers behind the navigation badges, counted from what the
          *     board shows by default, so they match each page when it opens. Pull
          *     requests leave out ignored repos, draft pull requests and hidden pull
          *     requests whatever `includeDrafts` and `includeHidden` ask for, so the
@@ -6030,7 +6107,10 @@ export interface components {
             bots: components["schemas"]["NavPullRequestCount"];
         };
         /**
-         * @description How many draft pull requests the board left out, per page that lists
+         * @description `hiddenDraftsByKind` under older names, kept while an open page still
+         *     reads them. A new client reads `hiddenDraftsByKind`.
+         *
+         *     How many draft pull requests the board left out, per page that lists
          *     them: release pull requests under `releases`, Dependabot and Renovate
          *     under `bots`, the rest under `pullRequests`, the same split as
          *     `navCounts`. A page shows its Show drafts button only when its own
@@ -6104,6 +6184,13 @@ export interface components {
              */
             firstRefreshDone: boolean;
             navCounts: components["schemas"]["NavCounts"];
+            countsByKind?: components["schemas"]["CountsByKind"];
+            /**
+             * @description `mainBranches` under an older name, kept while an open page still
+             *     reads it. A new client reads `mainBranches`. The MCP
+             *     `get_dashboard` tool leaves it out.
+             */
+            mainBranchPage: components["schemas"]["MainBranches"];
             /**
              * @description What `GET /api/v1/main-branches` answers, from the same snapshot and
              *     with the same ignore list, so the Main branches page redraws from
@@ -6111,7 +6198,7 @@ export interface components {
              *     while the stream is down or just back.
              *     Always present.
              */
-            mainBranchPage: components["schemas"]["MainBranches"];
+            mainBranches?: components["schemas"]["MainBranches"];
             /**
              * Format: date-time
              * @description When this snapshot was refreshed, not when it was requested.
@@ -6149,6 +6236,11 @@ export interface components {
              *     drafts that belong on another page.
              */
             hiddenDraftsByPage: components["schemas"]["HiddenDraftCounts"];
+            /**
+             * @description `hiddenDrafts` split by pull request `kind`, so a client works out
+             *     where each draft would show.
+             */
+            hiddenDraftsByKind?: components["schemas"]["HiddenDraftsByKind"];
             /**
              * @description How many pull requests the user hid that are still open and not
              *     expired. Always present, so a client can render "Hidden (N)"
@@ -6280,12 +6372,24 @@ export interface components {
             latestRelease: components["schemas"]["MainBranchRelease"] | null;
             /**
              * Format: date-time
-             * @description Set when this row is the last known one because its forge couldn't
-             *     be read or its rate limit is spent: the time it was last fetched.
-             *     Null otherwise. A client offers no write on a stale row.
+             * @description Set when this row is the last known one because its forge, its
+             *     installation or its repository couldn't be read, or the rate limit
+             *     is spent: the time it was last fetched. Null otherwise. The forge's
+             *     `actionLock` covers the forge as a whole. A row can be stale while
+             *     `actionLock` is absent, such as when one installation failed, so its
+             *     absence is not permission to write to a stale row's repository.
              */
             staleSince: string | null;
             advisories?: components["schemas"]["Advisories"];
+            /**
+             * @description True while `status` and `checks` were read before a check delivery
+             *     the server trusts said they moved, and the branch is being read
+             *     again. Those values are not guessed from the delivery; a client
+             *     shouldn't present them as final. A fact only; the client decides
+             *     how to say it. Left out when false, and ends when the read arrives
+             *     or five minutes after the first delivery.
+             */
+            rechecking?: boolean;
         };
         /**
          * @description The open dependency advisories on a repository's default branch, read
