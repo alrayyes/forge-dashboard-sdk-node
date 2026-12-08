@@ -1792,7 +1792,10 @@ export interface paths {
          *     GitHub answers with one GraphQL query. Forgejo costs one call for the
          *     issue, one for its comments, one for the description's reactions and
          *     one for each comment's reactions (up to 50), so the reaction calls run
-         *     at most eight at a time and stop at the first rate limit.
+         *     at most eight at a time and stop at the first rate limit. A number
+         *     that is a pull request costs Forgejo one more per page of its reviews,
+         *     whose line comment counts are added up
+         *     (`pullRequest.reviewCommentCount`).
          *
          *     `references` lists the items that refer to the issue. GitHub adds
          *     them to the same query; Forgejo reads the issue's timeline once more, one
@@ -4419,6 +4422,19 @@ export interface components {
             state: "open" | "closed" | "merged";
             /** @description Who opened it. Null for a deleted account. */
             author: null | components["schemas"]["Person"];
+            /**
+             * @description The review comments on lines of code, which `comments` leaves out,
+             *     replies and the ones in resolved threads included; the same count
+             *     as `PullRequestDetails.reviewCommentCount`. A review's own body is
+             *     not one.
+             */
+            reviewCommentCount: number;
+            /**
+             * @description True when the forge has more review threads than were counted, so
+             *     `reviewCommentCount` is a lower bound. GitHub only, past the first
+             *     100 threads.
+             */
+            reviewCommentsTruncated: boolean;
             /**
              * @description The pull request's own web address on the forge, built here so the
              *     page needs no forge's path segment. Absent when the server can't
