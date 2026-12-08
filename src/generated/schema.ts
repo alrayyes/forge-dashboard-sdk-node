@@ -2853,6 +2853,13 @@ export interface components {
             upstreamStatus?: number;
             /** @description Only with `forge_error`, and only when the forge sent one (GitHub's `X-GitHub-Request-Id`). What the forge's support asks for. */
             requestId?: string;
+            /** @description Only with `already_merged`, and only when the forge said. The login of whoever merged the pull request, from the same re-read that answered the code. */
+            mergedBy?: string;
+            /**
+             * Format: date-time
+             * @description Only with `already_merged`, and only when the forge said. When the pull request was merged. Either of `mergedBy` and `mergedAt` can come without the other, and `message` names neither.
+             */
+            mergedAt?: string;
         };
         PresenceReport: {
             /**
