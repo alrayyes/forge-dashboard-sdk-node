@@ -1353,8 +1353,8 @@ export interface paths {
          *     after the close. Both are a 409 with a plain-words `message` that
          *     says what to do next.
          *
-         *     On success the pull request is listed on the board again from the
-         *     next refresh.
+         *     On success the server reads the repository again, which lists the
+         *     pull request on the board.
          */
         post: operations["reopenPullRequest"];
         delete?: never;
@@ -1377,8 +1377,8 @@ export interface paths {
          * @description Asks the forge to rerun the failed jobs of the Actions workflow
          *     runs on the pull request's head commit, and nothing that passed. It
          *     answers once the forge has queued them, not when they finish, so a
-         *     client shows a queued state and lets the next refresh carry the
-         *     result.
+         *     client shows a queued state. The server marks the pull request
+         *     `rechecking` and reads it again.
          *
          *     A pull request offers it as a `rerun_checks` entry in
          *     `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -1456,6 +1456,10 @@ export interface paths {
          *     only running check is an external one (on Forgejo, a pending commit
          *     status too) still offers it, and the checks list then has no `runId`
          *     to send.
+         *
+         *     On success the server reads again what the repository shows as
+         *     running or waiting, marking those pull requests `rechecking`, or
+         *     the whole repository when it shows nothing running.
          *
          *     It is never queued for a rate-limit reset. After the reset the run may
          *     be a different one, started by a newer push, and a cancel can't be
@@ -1847,6 +1851,10 @@ export interface paths {
          *     issue that is already closed is not refused: both forges treat it as
          *     done, so the call succeeds and there is no `already_closed` answer.
          *
+         *     Once the forge accepts, the issue leaves the dashboard and its counts
+         *     before this answers, and the stream says so. A read of the forge that
+         *     began earlier doesn't bring it back.
+         *
          *     A refusal is an `ActionError` classified from the forge's own answer:
          *     `permission`, `rate_limited`, `forge_error`, or `unknown` with a
          *     plain-words `message`. An issue has no allowed-actions list and no
@@ -1879,6 +1887,9 @@ export interface paths {
          * Reopen one issue that was closed, on the signed-in user's behalf
          * @description Reopens the named issue: the undo the dialog offers right after a
          *     close. Reopening one that is already open is not refused.
+         *
+         *     Once the forge accepts, the dashboard reads the issue's repository
+         *     again. That read runs after this answers.
          *
          *     A refusal is an `ActionError`, classified as for Close.
          *
@@ -1914,6 +1925,9 @@ export interface paths {
          *     token saved beside it, the comment is posted as that person. With no
          *     token saved, a `body` starting with `@dependabot ` is posted as the
          *     linked GitHub account, and any other comment as the App.
+         *
+         *     Once the forge accepts, the dashboard reads the issue's repository
+         *     again. That read runs after this answers.
          *
          *     A refusal is an `ActionError`, classified as for Close.
          *
@@ -4526,12 +4540,12 @@ export interface components {
             hideDependencyDashboard: components["schemas"]["Dashboard"]["hideDependencyDashboard"];
             ignoredTitlesSet: components["schemas"]["Dashboard"]["ignoredTitlesSet"];
             navCounts: components["schemas"]["NavCounts"];
-            countsByKind?: components["schemas"]["CountsByKind"];
+            countsByKind: components["schemas"]["CountsByKind"];
             repos: components["schemas"]["Dashboard"]["repos"];
             webhookOriginProblem?: components["schemas"]["Dashboard"]["webhookOriginProblem"];
             hiddenDrafts: components["schemas"]["Dashboard"]["hiddenDrafts"];
             hiddenDraftsByPage: components["schemas"]["HiddenDraftCounts"];
-            hiddenDraftsByKind?: components["schemas"]["HiddenDraftsByKind"];
+            hiddenDraftsByKind: components["schemas"]["HiddenDraftsByKind"];
             hiddenPullRequests: components["schemas"]["Dashboard"]["hiddenPullRequests"];
             autoMerged: components["schemas"]["Dashboard"]["autoMerged"];
             queuedActions: components["schemas"]["Dashboard"]["queuedActions"];
@@ -5220,6 +5234,7 @@ export interface components {
              *     is being read again. A check delivery sets it, and so does a push
              *     to the pull request's head or base branch or a review that states
              *     a verdict, once the forge's comparisons of that kind are proven.
+             *     A rerun or cancel accepted from this app sets it too.
              *     Those values are not guessed from the delivery; a client
              *     shouldn't present them as final. A fact only; the client decides
              *     how to say it. Left out when false, and ends when the read
@@ -6184,7 +6199,7 @@ export interface components {
              */
             firstRefreshDone: boolean;
             navCounts: components["schemas"]["NavCounts"];
-            countsByKind?: components["schemas"]["CountsByKind"];
+            countsByKind: components["schemas"]["CountsByKind"];
             /**
              * @description `mainBranches` under an older name, kept while an open page still
              *     reads it. A new client reads `mainBranches`. The MCP
@@ -6198,7 +6213,7 @@ export interface components {
              *     while the stream is down or just back.
              *     Always present.
              */
-            mainBranches?: components["schemas"]["MainBranches"];
+            mainBranches: components["schemas"]["MainBranches"];
             /**
              * Format: date-time
              * @description When this snapshot was refreshed, not when it was requested.
@@ -6240,7 +6255,7 @@ export interface components {
              * @description `hiddenDrafts` split by pull request `kind`, so a client works out
              *     where each draft would show.
              */
-            hiddenDraftsByKind?: components["schemas"]["HiddenDraftsByKind"];
+            hiddenDraftsByKind: components["schemas"]["HiddenDraftsByKind"];
             /**
              * @description How many pull requests the user hid that are still open and not
              *     expired. Always present, so a client can render "Hidden (N)"
