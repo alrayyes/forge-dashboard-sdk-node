@@ -1081,7 +1081,7 @@ export interface paths {
          *     behind its base branch gets updated automatically from then on, the same as clicking
          *     "Update branch" would, except that a Dependabot pull request gets
          *     its rebase comment and a Renovate one its rebase label instead, and
-         *     a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+         *     a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
          *     is a no-op, not an error.
          */
         post: operations["enableAutoUpdateBranch"];
@@ -1504,6 +1504,10 @@ export interface paths {
          *     once the pull request is no longer open, so the list never grows
          *     without end. The pull request need not be on the board yet: hiding
          *     one the user can't see is still a 204.
+         *
+         *     A hidden pull request is left out of the periodic refresh's reads of
+         *     reviews and checks (Forgejo), so its row is as of the last webhook or
+         *     read. Webhooks still update it, and restoring it reads it again.
          */
         post: operations["hidePullRequest"];
         delete?: never;
@@ -1555,7 +1559,9 @@ export interface paths {
         /**
          * Bring a hidden pull request back onto the signed-in user's dashboard
          * @description The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-         *     pull request that isn't hidden is a 204 too.
+         *     pull request that isn't hidden is a 204 too. The pull request's repo is
+         *     read again in the background, so its row is current without waiting for
+         *     the next refresh.
          */
         post: operations["unhidePullRequest"];
         delete?: never;
