@@ -1458,7 +1458,8 @@ export interface paths {
          *     to send.
          *
          *     On success the server reads again what the repository shows as
-         *     running or waiting, marking those pull requests `rechecking`, or
+         *     running or waiting, and the pull request named by `number`, marking
+         *     those pull requests `rechecking`, or
          *     the whole repository when it shows nothing running.
          *
          *     It is never queued for a rate-limit reset. After the reset the run may
@@ -4928,8 +4929,6 @@ export interface components {
         ForgeCapabilities: {
             /** @description Who manages auto-merge on this forge, for wording that has no pull request at hand (the group callout, the Settings cards). `app` means this app stores the intent and merges the pull request itself. `forge` means the forge's own auto-merge does it. `unknown` says the server has no answer for this forge, which is not the same as `forge`: a client keeps cautious wording, never says auto-merge is unavailable, and doesn't guess from the forge's identifier. A client treats a value it doesn't know like `unknown`. For one pull request, read its `autoMergeManager`. */
             autoMergeManager: string;
-            /** @description True when a run can be held until a person approves it. */
-            approvalGatedRuns: boolean;
             /** @description Where the repository advisories come from. Open-ended, so a new source is not a breaking change; today `dependabot` and `osv`. A client keys its advisory wording (notice text, unreadable reasons) by this value, not by the forge's name, and says something neutral for a source it has no words for. */
             advisorySource: string;
             /** @description The advisory source's name as a person reads it, such as `Dependabot` or `OSV`. A client names the source with it and needs no change for a new one. Empty when the server does not know the forge, which says nothing about its advisories: a client shows no source name and never reads it as no advisories. */
@@ -4938,14 +4937,6 @@ export interface components {
             advisoryUnknownNeedsReason: boolean;
             /** @description The forge's public status page, or an empty string when it has none. */
             statusPageUrl: string;
-            /** @description How the forge budgets requests. Open-ended; today `graphql_and_rest` (two separate allowances) and `rest`. */
-            rateLimitModel: string;
-            /** @description The forge's published rules for its request budget, or an empty string when it has none. A client links to it from the rate limit explanation and shows no link when it is empty. */
-            rateLimitDocsUrl: string;
-            /** @description The forms the forge's text uses to reference an issue. Open-ended; today `hash_or_gh_prefix` (a hash sign or a `GH-` prefix before the number) and `hash` (the hash sign only). */
-            issueRefSyntax: string;
-            /** @description The path segment the forge's web address puts between a repository and a pull request's number, such as `pull` on GitHub and `pulls` on Forgejo. A client swaps it for an issue's `issues` segment to reach the pull request behind a reference. */
-            pullRequestPathSegment: string;
             /** @description The forge's name as a person reads it, such as `GitHub`. */
             label: string;
             /** @description The forge's abbreviation for a tight header, such as `GH`. Empty when the server does not know the forge: a client then shows `label` and never derives an abbreviation from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it. */
@@ -5766,6 +5757,13 @@ export interface components {
             fullName: string;
             /** @description The workflow run to cancel, from a check's `runId`. */
             runId: number;
+            /**
+             * @description The pull request the cancel was made from, if it was made from
+             *     one. The server reads it again with what the repository shows as
+             *     running, even when it isn't shown as running yet. Left out when the
+             *     cancel came from a default branch.
+             */
+            number?: number;
         };
         AllowedAction: {
             /**
