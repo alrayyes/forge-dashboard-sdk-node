@@ -1763,6 +1763,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pull-requests/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a pull request's checks, or the copy the server kept of the last read
+         * @description Every job of the pull request's head commit, as the pipeline dialog
+         *     lists them: the `checks` of `RunEvent`, in one answer. The dialog
+         *     otherwise reads them from the `run` events of the dashboard stream.
+         *
+         *     Without `cached` this reads the forge, on GitHub and Forgejo alike, at
+         *     the cost `get_pull_request_checks` states, and keeps the read.
+         *
+         *     With `cached=true` the forge is never asked. The answer is the last read
+         *     kept for this pull request when it is still good, and the same `checks`
+         *     a read made then returned. It is good when all of these hold:
+         *
+         *     - it was read no more than a minute ago;
+         *     - no `check_run`, `workflow_run` or `status` delivery for the head
+         *       commit arrived since the read began;
+         *     - the pull request's head commit, and the row the dashboard lists for it
+         *       (its CI state, check counts, newest status), are those the read was made
+         *       against.
+         *
+         *     Forgejo sends no event for a commit status, so nothing could say its copy
+         *     went out of date: with `cached` it is always a miss, and the client reads
+         *     as before.
+         *
+         *     Where it is not good, or nothing was kept, the answer is 404 and says
+         *     so: the client reads without `cached`, as it did before. It is never a
+         *     stale list, so a 200 may be shown at once. Copies are held in memory, so
+         *     a restart is a miss. The kept copy of one pull request is replaced by
+         *     every read of it, whoever asked: this endpoint, the dashboard stream or
+         *     `get_pull_request_checks`.
+         */
+        get: operations["getPullRequestChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pull-requests/details": {
         parameters: {
             query?: never;
@@ -4435,6 +4482,14 @@ export interface components {
              * @description When a spent rate limit lifts. Absent where the forge didn't say.
              */
             resetsAt?: string;
+        };
+        PullRequestChecks: {
+            checks: components["schemas"]["Check"][];
+            /**
+             * Format: date-time
+             * @description When the read these checks come from began. Always set by this endpoint.
+             */
+            readAt?: string;
         };
         /** @description What the pull request dialog shows. */
         PullRequestDetails: {
@@ -10351,6 +10406,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPullRequestChecks: {
+        parameters: {
+            query: {
+                forge: components["schemas"]["Forge"];
+                /** @description "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard. */
+                fullName: string;
+                /** @description Matching a PullRequest.number from GET /api/v1/dashboard. */
+                number: number;
+                /**
+                 * @description When true, answer with the kept copy of the last read and don't ask the
+                 *     forge: 404 where none is good. For listing the jobs the moment a dialog
+                 *     opens, before the live read answers.
+                 */
+                cached?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pull request's jobs. With `cached` they are the kept copy and `readAt` says when its read began. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullRequestChecks"];
+                };
+            };
+            /** @description `number` wasn't an integer, `fullName` wasn't "owner/repo", no credentials are saved for that forge, or that forge's client can't list pull request checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rejected the request as unauthorized. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description With `cached`, a miss, as described above. Without it, the forge reported the repo or pull request doesn't exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rate-limited the request. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedError"];
                 };
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
