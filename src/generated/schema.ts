@@ -3038,6 +3038,15 @@ export interface components {
              */
             forgejoOAuthConnected: boolean;
             /**
+             * @description True when the linked Forgejo account is still on file but the
+             *     instance rejected its refresh token (revoked, expired or access
+             *     removed), so only signing in again revives it. Absent otherwise.
+             *     Never set because the instance was unreachable, rate limited or
+             *     failing: those say nothing about the link. Cleared by a new sign-in
+             *     or a disconnect.
+             */
+            forgejoOAuthNeedsSignIn?: boolean;
+            /**
              * @description Whether this server has the GitHub App's OAuth client
              *     (`GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`), so
              *     `POST /api/v1/connections/github` can work at all.
@@ -3048,6 +3057,8 @@ export interface components {
              *     sign-in. The access and refresh tokens are never returned.
              */
             githubOAuthConnected: boolean;
+            /** @description `forgejoOAuthNeedsSignIn` for the linked GitHub account. */
+            githubOAuthNeedsSignIn?: boolean;
             /**
              * @description The login of the linked GitHub account, or an empty string when none
              *     is linked or GitHub can't be asked right now. Never a token.
@@ -3151,6 +3162,8 @@ export interface components {
             forgejoOAuthConnected: boolean;
             githubOAuthConfigured: boolean;
             githubOAuthConnected: boolean;
+            forgejoOAuthNeedsSignIn?: boolean;
+            githubOAuthNeedsSignIn?: boolean;
             githubLogin: string;
             /**
              * @description Whether this user's webhook token and secret exist. They are
@@ -5495,11 +5508,14 @@ export interface components {
              *     on this pull request, so a client can show a plain "armed by
              *     automation" mark instead of a switch it can't honour. Present
              *     only when `autoMergeEnabled` is true and the forge says who armed
-             *     it: GitHub names the account, and a bot other than this app's own
-             *     counts. Omitted means a person did, or the forge doesn't say
-             *     (Forgejo today): a client must not read it as "a person armed
-             *     it". Auto-merge armed through an ordinary account or a personal
-             *     token can't be told from a person and is omitted.
+             *     it. GitHub names the account, and a bot other than this app's own
+             *     counts. Forgejo names the account on the schedule event of the
+             *     pull request's timeline, and its built-in Actions user (what a
+             *     job's token acts as) or a bot account counts. Omitted means a
+             *     person did, or the forge doesn't say: a client must not read it
+             *     as "a person armed it". Auto-merge armed through an ordinary
+             *     account or a personal token can't be told from a person and is
+             *     omitted.
              */
             autoMergeByAutomation?: boolean;
             /**
