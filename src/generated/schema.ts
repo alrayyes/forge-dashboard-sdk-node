@@ -318,6 +318,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/installations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show a saved GitHub App installation on the board, or hide it
+         * @description The "Show on board" tick on a saved installation. It applies at once:
+         *     the running sources are rebuilt before this answers, so reads use
+         *     every installation that is shown, enabled and not suspended, and skip
+         *     the rest. A hidden installation stays saved and listed. Lifting a
+         *     GitHub suspension doesn't show it again.
+         */
+        put: operations["setInstallationShowOnBoard"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/theme": {
         parameters: {
             query?: never;
@@ -2974,7 +2998,7 @@ export interface components {
             githubTokenSet: boolean;
             /**
              * Format: int64
-             * @description The first enabled installation of the server's GitHub App that
+             * @description The first enabled and shown installation of the server's GitHub App that
              *     this user has saved, or 0 if none is enabled. Not a
              *     secret — it's an opaque integer GitHub already shows the
              *     user on its own installation settings page — so, unlike
@@ -3431,6 +3455,11 @@ export interface components {
              *     this server last stored.
              */
             suspended: boolean;
+            /**
+             * @description Whether reads use this installation. Present only when `saved` is
+             *     true. Set with `PUT /api/v1/settings/installations/{id}`.
+             */
+            showOnBoard?: boolean;
         };
         SetupGitHub: {
             /** @description Whether this server has the GitHub App's OAuth client. Without it nothing here can start. */
@@ -3506,6 +3535,14 @@ export interface components {
              *     repositories can't be counted yet.
              */
             refreshed: boolean;
+        };
+        InstallationShowRequest: {
+            showOnBoard: boolean;
+        };
+        InstallationShowResponse: {
+            /** Format: int64 */
+            id: number;
+            showOnBoard: boolean;
         };
         /** @description See GET /api/v1/settings/theme's own description. */
         ThemeResponse: {
@@ -7484,6 +7521,69 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setInstallationShowOnBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description GitHub's installation ID, as `GET /api/v1/setup` lists it. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallationShowRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved choice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationShowResponse"];
+                };
+            };
+            /** @description The ID isn't a positive integer, or `showOnBoard` is missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This server hasn't saved that installation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The choice couldn't be saved, or was saved but the board couldn't be rebuilt. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
