@@ -5322,7 +5322,8 @@ export interface components {
              *     delivery the server trusts said they moved, and the pull request
              *     is being read again. A check delivery sets it, and so does a push
              *     to the pull request's head or base branch or a review that states
-             *     a verdict, once the forge's comparisons of that kind are proven.
+             *     a verdict, and a branch protection rule on its base branch, once
+             *     the forge's comparisons of that kind are proven.
              *     A rerun or cancel accepted from this app sets it too.
              *     Those values are not guessed from the delivery; a client
              *     shouldn't present them as final. A fact only; the client decides
@@ -6508,9 +6509,9 @@ export interface components {
             staleSince: string | null;
             advisories?: components["schemas"]["Advisories"];
             /**
-             * @description True while `status` and `checks` were read before a check delivery
-             *     the server trusts said they moved, and the branch is being read
-             *     again. Those values are not guessed from the delivery; a client
+             * @description True while `status`, `checks`, `latestRelease` or `advisories` were
+             *     read before a check, release or advisory delivery the server trusts
+             *     said they moved, and the branch is being read again. Those values are not guessed from the delivery; a client
              *     shouldn't present them as final. A fact only; the client decides
              *     how to say it. Left out when false, and ends when the read arrives
              *     or five minutes after the first delivery.
