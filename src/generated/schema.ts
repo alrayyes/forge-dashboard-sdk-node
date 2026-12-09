@@ -9138,7 +9138,9 @@ export interface operations {
              *     never asks the forge: `auto_merge_not_allowed`, `already_up_to_date`,
              *     `conflict`, `stacked`, `ready_to_merge` or `not_mergeable`. Otherwise
              *     the forge refused and the re-read says why: `already_merged`,
-             *     `already_closed` or a code for the forge's own reason.
+             *     `already_closed` or a code for the forge's own reason. A merge of the
+             *     same pull request that is still under way is refused first, with
+             *     `not_mergeable`, and the forge isn't called.
              */
             409: {
                 headers: {
@@ -9237,7 +9239,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The pull request has no auto-merge armed (GitHub, where there is nothing to cancel), the forge refused as a conflict, or the pull request is already merged or closed (`already_merged`, `already_closed`), on either forge. */
+            /** @description The pull request has no auto-merge armed (GitHub, where there is nothing to cancel), the forge refused as a conflict, or the pull request is already merged or closed (`already_merged`, `already_closed`), on either forge. A merge of the same pull request that is still under way is refused first, with `not_mergeable`, and nothing changes. */
             409: {
                 headers: {
                     [name: string]: unknown;
