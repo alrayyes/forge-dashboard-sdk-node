@@ -4500,6 +4500,16 @@ export interface components {
              */
             readAt?: string;
             stale?: components["schemas"]["DetailsStale"];
+            /**
+             * @description Set only on a `cached=true` answer, when the server can vouch that
+             *     nothing shown has changed since the read: no comment, review, label,
+             *     edit or state delivery named this item since the read began, the
+             *     read is under a minute old (a reaction sends no event) and the forge
+             *     sends those events as webhooks. A client may then skip the live
+             *     read. Absent means read live. Always absent on Forgejo and after a
+             *     restart.
+             */
+            current?: boolean;
             description: components["schemas"]["DetailsBody"];
             /** @description The conversation, oldest first, at most the first 50. */
             comments: components["schemas"]["DetailsComment"][];
@@ -4560,6 +4570,16 @@ export interface components {
              */
             readAt?: string;
             stale?: components["schemas"]["DetailsStale"];
+            /**
+             * @description Set only on a `cached=true` answer, when the server can vouch that
+             *     nothing shown has changed since the read: no comment, review, label,
+             *     edit or state delivery named this item since the read began, the
+             *     read is under a minute old (a reaction sends no event) and the forge
+             *     sends those events as webhooks. A client may then skip the live
+             *     read. Absent means read live. Always absent on Forgejo and after a
+             *     restart.
+             */
+            current?: boolean;
             /**
              * @description What the number turned out to be. A forge shares one number space
              *     between issues and pull requests, so a bare number in a description
@@ -10516,7 +10536,9 @@ export interface operations {
                 /**
                  * @description When true, answer with the last read kept for this item and don't
                  *     ask the forge: 404 where none is kept. For showing something the
-                 *     moment a dialog opens, before the live read answers.
+                 *     moment a dialog opens, before the live read answers. A pull request
+                 *     or issue answer may carry `current`, which says the live read can be
+                 *     skipped.
                  */
                 cached?: boolean;
             };
@@ -10602,7 +10624,9 @@ export interface operations {
                 /**
                  * @description When true, answer with the last read kept for this item and don't
                  *     ask the forge: 404 where none is kept. For showing something the
-                 *     moment a dialog opens, before the live read answers.
+                 *     moment a dialog opens, before the live read answers. A pull request
+                 *     or issue answer may carry `current`, which says the live read can be
+                 *     skipped.
                  */
                 cached?: boolean;
             };
