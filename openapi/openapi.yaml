@@ -2550,7 +2550,8 @@ paths:
         to send.
 
         On success the server reads again what the repository shows as
-        running or waiting, marking those pull requests `rechecking`, or
+        running or waiting, and the pull request named by `number`, marking
+        those pull requests `rechecking`, or
         the whole repository when it shows nothing running.
 
         It is never queued for a rate-limit reset. After the reset the run may
@@ -8227,15 +8228,10 @@ components:
         values here, so a client that reads these needs no change for it.
       required:
         - autoMergeManager
-        - approvalGatedRuns
         - advisorySource
         - advisorySourceLabel
         - advisoryUnknownNeedsReason
         - statusPageUrl
-        - rateLimitModel
-        - rateLimitDocsUrl
-        - issueRefSyntax
-        - pullRequestPathSegment
         - label
         - brandMark
         - badgeTone
@@ -8253,9 +8249,6 @@ components:
             auto-merge is unavailable, and doesn't guess from the forge's
             identifier. A client treats a value it doesn't know like
             `unknown`. For one pull request, read its `autoMergeManager`.
-        approvalGatedRuns:
-          type: boolean
-          description: True when a run can be held until a person approves it.
         advisorySource:
           type: string
           description: >-
@@ -8283,29 +8276,6 @@ components:
           type: string
           description: >-
             The forge's public status page, or an empty string when it has none.
-        rateLimitModel:
-          type: string
-          description: >-
-            How the forge budgets requests. Open-ended; today
-            `graphql_and_rest` (two separate allowances) and `rest`.
-        rateLimitDocsUrl:
-          type: string
-          description: >-
-            The forge's published rules for its request budget, or an empty
-            string when it has none. A client links to it from the rate limit
-            explanation and shows no link when it is empty.
-        issueRefSyntax:
-          type: string
-          description: >-
-            The forms the forge's text uses to reference an issue. Open-ended;
-            today `hash_or_gh_prefix` (a hash sign or a `GH-` prefix before the number) and `hash` (the hash sign only).
-        pullRequestPathSegment:
-          type: string
-          description: >-
-            The path segment the forge's web address puts between a repository
-            and a pull request's number, such as `pull` on GitHub and `pulls`
-            on Forgejo. A client swaps it for an issue's `issues` segment to
-            reach the pull request behind a reference.
         label:
           type: string
           description: The forge's name as a person reads it, such as `GitHub`.
@@ -9442,6 +9412,15 @@ components:
           minimum: 1
           maximum: 9007199254740991
           description: The workflow run to cancel, from a check's `runId`.
+        number:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: |
+            The pull request the cancel was made from, if it was made from
+            one. The server reads it again with what the repository shows as
+            running, even when it isn't shown as running yet. Left out when the
+            cancel came from a default branch.
 
     AllowedAction:
       type: object
