@@ -5406,6 +5406,18 @@ export interface components {
              */
             autoMergeHeldBy?: string;
             /**
+             * @description True when automation, not a person, armed the forge's auto-merge
+             *     on this pull request, so a client can show a plain "armed by
+             *     automation" mark instead of a switch it can't honour. Present
+             *     only when `autoMergeEnabled` is true and the forge says who armed
+             *     it: GitHub names the account, and a bot other than this app's own
+             *     counts. Omitted means a person did, or the forge doesn't say
+             *     (Forgejo today): a client must not read it as "a person armed
+             *     it". Auto-merge armed through an ordinary account or a personal
+             *     token can't be told from a person and is omitted.
+             */
+            autoMergeByAutomation?: boolean;
+            /**
              * @description Who manages auto-merge on this pull request, whether or not it
              *     is armed, so a client words the control without knowing the
              *     forge. `dashboard` means this app stores the intent and performs
