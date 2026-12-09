@@ -2018,6 +2018,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/merge-stack-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a stack of pull requests, bottom first
+         * @description Stores a job and answers at once; the server then merges the members
+         *     one at a time, bottom first, and after each merge points the next
+         *     member at the base branch. It waits for a member's checks, and stops
+         *     and says where when one fails, conflicts or is refused by the forge.
+         *     Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+         *
+         *     `members` must be the whole of one stack as the board shows it
+         *     (`PullRequest.stack.members`), bottom first. A child with auto-merge
+         *     armed is refused with 409 `not_mergeable` and nothing is stored, where
+         *     the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+         *     job's own check before it merges that child is the backstop and ends
+         *     the job as `refused`. The job never turns auto-merge off. A stack with
+         *     a live job answers 409 too, and a forge the dashboard doesn't know 400.
+         */
+        post: operations["startMergeStackJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/merge-stack-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a merge-stack job
+         * @description Where the job stands: how many members have merged, what it is doing
+         *     now, and once it stops, why. A finished job is kept for 24 hours.
+         */
+        get: operations["getMergeStackJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queued-actions": {
         parameters: {
             query?: never;
@@ -5680,6 +5733,64 @@ export interface components {
              *     returns it to its repo's setting.
              */
             enabled?: boolean | null;
+        };
+        /** @description Which stack to merge. */
+        MergeStackJobRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard. */
+            fullName: string;
+            /**
+             * @description The pull request numbers, bottom first. Exactly
+             *     `PullRequest.stack.members` of any one of them.
+             */
+            members: number[];
+        };
+        /** @description A stack being merged in order. */
+        MergeStackJob: {
+            /** @description Opaque. What GET /api/v1/merge-stack-jobs/{id} takes. */
+            id: string;
+            forge: components["schemas"]["Forge"];
+            fullName: string;
+            /** @description The branch the bottom member targets, and the one each child is pointed at once its parent merges. */
+            base: string;
+            /** @description The pull request numbers, bottom first. Fixed when the job starts. */
+            members: number[];
+            /** @description How many members have merged. */
+            merged: number;
+            /**
+             * @description `queued` and `running` are live. `done` merged every member.
+             *     `refused` changed nothing because the stack isn't one the job
+             *     merges. `failed` stopped at a member for a reason a person has
+             *     to act on; `code` and `message` say which.
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "refused" | "failed";
+            /**
+             * @description What a running job is doing at its current member.
+             * @enum {string}
+             */
+            phase?: "merging" | "retargeting";
+            /**
+             * @description Why the job stopped or waits, from the `ActionError.code` set. A
+             *     client treats a code it doesn't know like `unknown`.
+             */
+            code?: string;
+            /** @description Plain words naming the member and the reason. */
+            message?: string;
+            /**
+             * Format: date-time
+             * @description When a job backing off (rate limit, forge down) next asks the forge.
+             */
+            retryAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Set once the status is final.
+             */
+            finishedAt?: string;
         };
         /** @description Which safe action to queue, on which pull request. */
         QueuedActionRequest: {
@@ -10728,6 +10839,114 @@ export interface operations {
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startMergeStackJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeStackJobRequest"];
+            };
+        };
+        responses: {
+            /** @description The job was stored and will run. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeStackJob"];
+                };
+            };
+            /**
+             * @description The body wasn't valid JSON, `fullName` wasn't "owner/repo", fewer
+             *     than two members were given, or the members are not the whole of
+             *     one stack, bottom first.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A member isn't on the signed-in user's board. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description A child has auto-merge armed (`ActionError` with `not_mergeable`),
+             *     or a live job already holds a member of this stack (`Error`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"] | components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMergeStackJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A `MergeStackJob.id`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeStackJob"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such job. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
