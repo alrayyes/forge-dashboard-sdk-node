@@ -1768,7 +1768,12 @@ export interface paths {
          *     number. An avatar is the forge's own URL, passed through unchanged;
          *     the page loads it through GET /api/v1/images, never from the forge.
          *
-         *     A forge that can't be read is an error, never an empty thread.
+         *     A forge that can't be read is an error, never an empty thread, unless a
+         *     read was kept for it (below).
+         *     A read the forge rate-limits or can't reach answers 200 with the last
+         *     read kept for the item, when there is one, marked by `stale` (why, and
+         *     when a rate limit lifts) with `readAt` the time of that earlier read.
+         *     The kept reads of a forge are removed when it is disconnected.
          */
         get: operations["getPullRequestDetails"];
         put?: never;
@@ -4306,8 +4311,30 @@ export interface components {
             truncated: boolean;
             reactions: components["schemas"]["Reactions"];
         };
+        /**
+         * @description Set on a details answer when the forge couldn't be read just now and
+         *     the content is the last read, kept from before. The same for every
+         *     forge. A client shows the content with a "may be out of date" notice
+         *     built from this, and drops the notice when a later read succeeds.
+         */
+        DetailsStale: {
+            /** @description Why the forge couldn't be read, the message the error answer would have carried. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When a spent rate limit lifts. Absent where the forge didn't say.
+             */
+            resetsAt?: string;
+        };
         /** @description What the pull request dialog shows. */
         PullRequestDetails: {
+            /**
+             * Format: date-time
+             * @description When the forge was last read for this content. On a `stale` answer
+             *     this is the earlier read being shown, not now.
+             */
+            readAt?: string;
+            stale?: components["schemas"]["DetailsStale"];
             description: components["schemas"]["DetailsBody"];
             /** @description The conversation, oldest first, at most the first 50. */
             comments: components["schemas"]["DetailsComment"][];
@@ -4343,6 +4370,13 @@ export interface components {
         };
         /** @description What the release dialog shows for a published release. */
         ReleaseDetails: {
+            /**
+             * Format: date-time
+             * @description When the forge was last read for this content. On a `stale` answer
+             *     this is the earlier read being shown, not now.
+             */
+            readAt?: string;
+            stale?: components["schemas"]["DetailsStale"];
             tag: string;
             /** @description The release's title. Empty when the forge has none, and then the tag is the title. */
             name: string;
@@ -4354,6 +4388,13 @@ export interface components {
         };
         /** @description What the issue dialog shows. */
         IssueDetails: {
+            /**
+             * Format: date-time
+             * @description When the forge was last read for this content. On a `stale` answer
+             *     this is the earlier read being shown, not now.
+             */
+            readAt?: string;
+            stale?: components["schemas"]["DetailsStale"];
             /**
              * @description What the number turned out to be. A forge shares one number space
              *     between issues and pull requests, so a bare number in a description
@@ -10094,6 +10135,12 @@ export interface operations {
                 fullName: string;
                 /** @description Matching a PullRequest.number from GET /api/v1/dashboard. */
                 number: number;
+                /**
+                 * @description When true, answer with the last read kept for this item and don't
+                 *     ask the forge: 404 where none is kept. For showing something the
+                 *     moment a dialog opens, before the live read answers.
+                 */
+                cached?: boolean;
             };
             header?: never;
             path?: never;
@@ -10174,6 +10221,12 @@ export interface operations {
                 fullName: string;
                 /** @description Matching an Issue.number from GET /api/v1/dashboard. */
                 number: number;
+                /**
+                 * @description When true, answer with the last read kept for this item and don't
+                 *     ask the forge: 404 where none is kept. For showing something the
+                 *     moment a dialog opens, before the live read answers.
+                 */
+                cached?: boolean;
             };
             header?: never;
             path?: never;
@@ -10482,6 +10535,12 @@ export interface operations {
                 fullName: string;
                 /** @description Matching a MainBranchRelease.tag from GET /api/v1/main-branches. */
                 tag: string;
+                /**
+                 * @description When true, answer with the last read kept for this item and don't
+                 *     ask the forge: 404 where none is kept. For showing something the
+                 *     moment a dialog opens, before the live read answers.
+                 */
+                cached?: boolean;
             };
             header?: never;
             path?: never;
