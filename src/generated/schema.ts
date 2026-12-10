@@ -603,8 +603,9 @@ export interface paths {
          *     linked for that forge. Off for every new link, and reset when
          *     the forge is linked again. Turning it on needs the account id recorded
          *     at link time; a link from before that was recorded answers 409 and
-         *     needs reconnecting. A browser session only: a personal API token is
-         *     refused with 403.
+         *     needs reconnecting. Turning it off answers 409 while it is the only way
+         *     in: no other forge is on and no passkey is registered. A browser session
+         *     only: a personal API token is refused with 403.
          */
         put: operations["setConnectionSignIn"];
         post?: never;
@@ -8662,7 +8663,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The link has no account recorded. Reconnect the forge first. */
+            /** @description The link has no account recorded, so reconnect the forge first, or this is the only way to sign in and no passkey is registered. */
             409: {
                 headers: {
                     [name: string]: unknown;
