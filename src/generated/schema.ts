@@ -1931,6 +1931,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pull-requests/merge-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Say why a pull request is on a wait chip
+         * @description The facts behind a "Status unknown", "Checking for conflicts" or
+         *     "Waiting for CI" chip: the state the pull request is held in, the
+         *     forge's raw mergeability and merge-state values, the head commit and
+         *     how long the state has held. Answered from what the dashboard's own
+         *     refreshes saw, with no forge call. The same facts go to the server log
+         *     at debug level, one line per change.
+         *
+         *     `mergeability` and `mergeState` are the forge's words, unmapped.
+         *     GitHub reports its `mergeStateStatus` in `mergeState` and nothing in
+         *     `mergeability`. Forgejo reports its mergeable flag in `mergeability`
+         *     and, in `mergeState`, whether the base branch moved past the merge base
+         *     (`base_moved` or `base_unmoved`).
+         *
+         *     A pull request on no wait chip, or one the dashboard doesn't list,
+         *     answers 200 with `held: false` and an `explanation`, not an empty body.
+         */
+        get: operations["getPullRequestMergeState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pull-requests/details": {
         parameters: {
             query?: never;
@@ -4943,6 +4977,30 @@ export interface components {
              * @description When the read these checks come from began. Always set by this endpoint.
              */
             readAt?: string;
+        };
+        MergeFacts: {
+            forge: components["schemas"]["Forge"];
+            fullName: string;
+            number: number;
+            /** @description False when the pull request is on no wait chip. The fields below are then empty. */
+            held: boolean;
+            /** @description Why there is nothing to report. Empty when `held` is true. */
+            explanation: string;
+            /**
+             * @description The chip. Empty when `held` is false.
+             * @enum {string}
+             */
+            state: "" | "unknown" | "checking" | "waiting_for_ci";
+            /** @description The forge's own mergeable value, unmapped. */
+            mergeability: string;
+            /** @description The forge's own merge-state value, unmapped. */
+            mergeState: string;
+            headSha: string;
+            /**
+             * Format: int64
+             * @description How long the state has held.
+             */
+            heldForSeconds: number;
         };
         /** @description What the pull request dialog shows. */
         PullRequestDetails: {
@@ -11213,6 +11271,50 @@ export interface operations {
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPullRequestMergeState: {
+        parameters: {
+            query: {
+                forge: components["schemas"]["Forge"];
+                /** @description "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard. */
+                fullName: string;
+                /** @description Matching a PullRequest.number from GET /api/v1/dashboard. */
+                number: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facts behind the wait chip, or why there are none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeFacts"];
+                };
+            };
+            /** @description `number` wasn't an integer, `fullName` wasn't "owner/repo", or `forge` is unknown. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
