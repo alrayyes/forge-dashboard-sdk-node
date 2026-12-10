@@ -2060,6 +2060,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one milestone's issues, open and closed, on demand
+         * @description What the milestone dialog lists: the issues in one milestone of one
+         *     repository, open and closed, as the Issues overview draws a row. The
+         *     read happens only when a dialog opens. The closed issues are never
+         *     part of GET /api/v1/dashboard's snapshot or its stream.
+         *
+         *     A milestone belongs to one repository, so this answers for one
+         *     repository. A page that merges same-named milestones from several
+         *     repositories makes one call per repository and merges the answers
+         *     itself. `limit`, `cursor`, `nextCursor` and `moreUrl` are all per
+         *     repository, one call each.
+         *
+         *     The answer is saved with the other details. Reading follows
+         *     GET /api/v1/issues/details: `cached=true` answers with the saved read
+         *     or a 404, and a 429 or 502 from the forge answers 200 with the saved
+         *     read and `stale` set. Without a saved read those are errors.
+         *
+         *     `state` picks which issues are listed: `open`, `closed` or `all`
+         *     (the default). A dialog that shows an Open group and then a Closed
+         *     group asks for each with its own `state`, and keeps one cursor for
+         *     each. Items are ordered by issue number, newest first, within any
+         *     `state`. On GitHub a cursor marks an issue, so it stays valid while
+         *     issues close. On Forgejo it marks a page number, so an issue that
+         *     changes state between two pages can be skipped or listed twice. A
+         *     page holds at most `limit` issues. When more remain, `nextCursor` is the cursor for
+         *     the next page and `moreUrl` is the milestone's issue list on the
+         *     forge. `moreUrl` is null when nothing is cut off, which is when
+         *     `nextCursor` is null.
+         *
+         *     Each item is the Issues overview row (see `MilestoneIssue`) with its
+         *     `state`, `closedAt` and `closedBy`. The pull requests that link to an
+         *     issue are not repeated in each item. They come from the pull requests
+         *     the dashboard already holds, so a read costs the forge no request for
+         *     them, and they are the open ones only: a pull request that merged or
+         *     closed is not in `linked`, and has no CI. An item's `linked` names
+         *     each by a key into the top-level `pullRequests` map, which holds each
+         *     pull request's CI and checks once, with the relation to that issue.
+         *     The relations are the ones the overview row uses.
+         *
+         *     `openCount`, `closedCount` and `items` are for this repository's
+         *     milestone only, so a page that merges same-named milestones from
+         *     several repositories adds them up itself. The two counts cover the
+         *     whole milestone whatever `state` is asked for, so they don't change
+         *     from one page or `state` to the next. They count issues only, pull
+         *     requests left out, and so do `Milestone.openCount` and
+         *     `Milestone.closedCount` everywhere else. The chip and this list agree.
+         */
+        get: operations["getMilestoneIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/releases/details": {
         parameters: {
             query?: never;
@@ -4484,7 +4548,11 @@ export interface components {
              */
             title?: string;
         };
-        /** @description One open pull request that will close an issue when it merges. */
+        /**
+         * @description One open pull request that relates to an issue: it will close it when it
+         *     merges, or it references it, or it mentions it. The relation is named
+         *     where the pull request is listed against the issue.
+         */
         LinkedPullRequest: {
             forge: components["schemas"]["Forge"];
             /** @description The pull request's repository as `owner/name`, which is not always the issue's own. */
@@ -4587,6 +4655,152 @@ export interface components {
             format: "markdown";
             truncated: boolean;
             reactions: components["schemas"]["Reactions"];
+        };
+        /** @description One page of one milestone's issues, with its header. */
+        MilestoneIssues: {
+            /**
+             * @description The repository's full name, "owner/repo".
+             * @example alrayyes/hush-hush
+             */
+            repo: string;
+            /** @description The milestone's header. */
+            milestone: {
+                number: number;
+                title: string;
+                /** @enum {string} */
+                state: "open" | "closed";
+                /**
+                 * Format: date
+                 * @description As `Milestone.dueOn`.
+                 */
+                dueOn: string | null;
+                /**
+                 * Format: uri
+                 * @description The milestone's page on its forge.
+                 */
+                url: string;
+            };
+            /** @description Open issues in the milestone, pull requests not counted. */
+            openCount: number;
+            /** @description Closed issues in the milestone, pull requests not counted. */
+            closedCount: number;
+            /**
+             * Format: date-time
+             * @description When the forge was last read for this content. On a `stale` answer
+             *     this is the earlier read being shown, not now.
+             */
+            readAt: string;
+            stale?: components["schemas"]["DetailsStale"];
+            /**
+             * @description This page's issues of this repository, newest first by issue
+             *     number, in the `state` asked for.
+             */
+            items: components["schemas"]["MilestoneIssue"][];
+            /**
+             * @description Every pull request that an item's `linked` names, once, keyed by
+             *     `<forge>:<owner>/<name>#<number>` of the pull request, for example
+             *     `github:alrayyes/hush-hush#7`: its own repository, not always the
+             *     milestone's. It is the exact key the pull request rows of the
+             *     dashboard feed are identified by (forge, `repo` and `number`
+             *     joined this way, the repository's case as the feed gives it).
+             *     Only open pull requests the dashboard already holds, so it is
+             *     empty when nothing links.
+             */
+            pullRequests: {
+                [key: string]: components["schemas"]["LinkedPullRequest"];
+            };
+            /**
+             * @description The `cursor` that asks for the next page of this repository, or
+             *     null on the last page.
+             */
+            nextCursor: string | null;
+            /**
+             * Format: uri
+             * @description The milestone's issue list on the forge, for the issues this page
+             *     doesn't hold. Null when nothing is cut off.
+             */
+            moreUrl: string | null;
+        };
+        /**
+         * @description An `Issue` as the Issues overview draws it, with the same fields and
+         *     meanings, re-listed here: every `Issue` field is repeated except the
+         *     three pull request lists, and a contract test fails when `Issue` gains
+         *     one this schema lacks. There are two differences. `linkedPullRequests`,
+         *     `mentionedByPullRequests` and `referencedByPullRequests` are one list,
+         *     `linked`, whose entries point at the page's `pullRequests`, so a pull
+         *     request's CI is sent once. And it adds `state`, `closedAt` and
+         *     `closedBy`.
+         */
+        MilestoneIssue: {
+            forge: components["schemas"]["Forge"];
+            repo: string;
+            number: number;
+            title: string;
+            /** Format: uri */
+            url: string;
+            housekeeping: boolean;
+            author: string;
+            authorAvatarUrl: string;
+            authorUrl: string;
+            labels: components["schemas"]["Label"][];
+            milestone: components["schemas"]["Milestone"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @enum {string} */
+            state: "open" | "closed";
+            /**
+             * Format: date-time
+             * @description When the issue closed, or null while it is open.
+             */
+            closedAt: string | null;
+            /**
+             * @description The pull request that closed the issue, or null while it is open
+             *     or when the forge's issue read doesn't say, which costs no extra
+             *     call. GitHub says so in the same read, for an issue a pull request
+             *     closed. Forgejo's issue read carries no such field, so it is always
+             *     null there, and a client then shows the issue as closed with no
+             *     "closed by".
+             */
+            closedBy: components["schemas"]["MilestoneIssueClosedBy"] | null;
+            /**
+             * @description The open pull requests related to the issue, each with its
+             *     relation, ordered by repository and number. Always present, and
+             *     empty when there are none. A closed issue lists only pull requests
+             *     that are still open. A pull request is listed once, under the
+             *     first relation that fits: `closes`, then `references`, then
+             *     `mentions`, the same as the overview row.
+             */
+            linked: components["schemas"]["MilestoneIssueLink"][];
+        };
+        MilestoneIssueLink: {
+            /**
+             * @description A key of the answer's `pullRequests`, in the same format.
+             * @example github:alrayyes/hush-hush#7
+             */
+            key: string;
+            /**
+             * @description `closes`: the pull request will close the issue when it merges.
+             *     GitHub takes this from its own closing references; Forgejo reads
+             *     the closing keywords in the pull request's description, so a
+             *     keyword it doesn't read isn't shown. `references`: Refs, Related
+             *     to or See in the title or description. `mentions`: any other
+             *     mention in the title or description. Both of the last two are read
+             *     from text on both forges.
+             * @enum {string}
+             */
+            relation: "closes" | "references" | "mentions";
+        };
+        MilestoneIssueClosedBy: {
+            /** @description The pull request's repository as `owner/name`. */
+            repo: string;
+            number: number;
+            /**
+             * Format: uri
+             * @description The pull request on its forge.
+             */
+            url: string;
         };
         /**
          * @description Set on a details answer when the forge couldn't be read just now and
@@ -6441,15 +6655,15 @@ export interface components {
              */
             dueOn: string | null;
             /**
-             * @description Open items in the milestone. The forge counts pull requests as well
-             *     as issues, so it can be more than the issues listed. Both counts
+             * @description Open issues in the milestone, pull requests not counted, so it
+             *     agrees with the issues the milestone's dialog lists. Both counts
              *     are as of the last time one of the milestone's issues was read. A
              *     GitHub poll between full reads asks only for changed issues, so a
              *     pull request joining, leaving or closing moves the counts only once
              *     one of those issues is read again.
              */
             openCount: number;
-            /** @description Closed items in the milestone, pull requests included. */
+            /** @description Closed issues in the milestone, pull requests not counted. */
             closedCount: number;
             /**
              * Format: uri
@@ -11104,6 +11318,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionError"];
+                };
+            };
+        };
+    };
+    getMilestoneIssues: {
+        parameters: {
+            query?: {
+                /**
+                 * @description A `nextCursor` from an earlier answer for this same repository,
+                 *     milestone and `state`. Opaque: a client passes it back as it is.
+                 *     Absent asks for the first page. A cursor is only valid with the
+                 *     `state` it came from: one given with a different `state`, or one
+                 *     that isn't valid at all, is a 400.
+                 */
+                cursor?: string;
+                /**
+                 * @description Which issues to list. `all` lists open and closed together.
+                 *     The header's counts are the whole milestone's whatever this is.
+                 */
+                state?: "open" | "closed" | "all";
+                /**
+                 * @description The most items one page holds, per repository. A value outside 1
+                 *     to 50 is a 400.
+                 */
+                limit?: number;
+                /**
+                 * @description When true, answer with the last read kept and don't ask the forge.
+                 *     A read is kept for one repository's milestone together with the
+                 *     `state`, `cursor` and `limit` it was asked with, so only a request
+                 *     with the same four finds it. One nothing was read for before, a
+                 *     page, `state` or `limit` included, is the usual 404, "nothing was
+                 *     read for this before". For showing something the moment a dialog
+                 *     opens, before the live read answers.
+                 */
+                cached?: boolean;
+            };
+            header?: never;
+            path: {
+                forge: components["schemas"]["Forge"];
+                /** @description The repository's owner, matching the first half of an Issue.repo. */
+                owner: string;
+                /** @description The repository's name, matching the second half of an Issue.repo. */
+                repo: string;
+                /** @description A `Milestone.number` from GET /api/v1/dashboard. */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The milestone's header and one page of its issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneIssues"];
+                };
+            };
+            /** @description `number` wasn't an integer, `limit` wasn't an integer from 1 to 50, `state` wasn't one of the three, `cursor` wasn't one this milestone and `state` gave, no credentials are saved for that forge, or that forge's client can't read milestone issues. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this repository's issues. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge reported the repository or milestone doesn't exist (or isn't visible to this token), or `cached=true` and no read is kept. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rate-limited the request and no earlier read is kept. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedError"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically, and no earlier read is kept. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
