@@ -29,6 +29,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which ways of signing in the login page can offer
+         * @description Unauthenticated, and never cached (`Cache-Control: no-store`), because
+         *     the answer changes the moment a passkey is registered or a forge is
+         *     linked. `passkey` is true once an account holds a passkey.
+         *     `registrationOpen` is the same fact as `open` on
+         *     GET /api/v1/auth/registration-status. While registration is open,
+         *     `oauth` is empty: a forge sign-in must never stand in for the first
+         *     passkey.
+         *
+         *     `oauth` lists the forges the owner can sign in with: linked, with the
+         *     account recorded, and opted in to sign-in. The per-forge opt-in in
+         *     Settings does not exist yet, so no forge is opted in and `oauth` is
+         *     always empty for now. It carries no host, login or
+         *     account id, only what the page needs to draw a button.
+         */
+        get: operations["getAuthMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register/begin": {
         parameters: {
             query?: never;
@@ -3042,6 +3074,31 @@ export interface components {
         RegistrationStatus: {
             /** @description True only when the instance has zero registered users. */
             open: boolean;
+        };
+        AuthMethods: {
+            /** @description True once an account holds a passkey. */
+            passkey: boolean;
+            /** @description True only when the instance has zero registered users. */
+            registrationOpen: boolean;
+            /** @description Forges the owner can sign in with. Empty while registration is open. */
+            oauth: components["schemas"]["AuthMethodForge"][];
+        };
+        AuthMethodForge: {
+            /**
+             * @description Names the forge in the sign-in routes.
+             * @enum {string}
+             */
+            forge: "github" | "forgejo";
+            /**
+             * @description Display name of the forge, such as "GitHub" or "Forgejo".
+             * @example GitHub
+             */
+            label: string;
+            /**
+             * @description A stable token the page maps to the forge's brand icon.
+             * @enum {string}
+             */
+            icon: "github" | "forgejo";
         };
         /**
          * @description The WebAuthn specification's own JSON shape for
@@ -7227,6 +7284,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegistrationStatus"];
+                };
+            };
+        };
+    };
+    getAuthMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in methods on offer. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMethods"];
+                };
+            };
+            /** @description The server could not read its own state. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
