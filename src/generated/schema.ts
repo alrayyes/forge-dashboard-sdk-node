@@ -47,10 +47,9 @@ export interface paths {
          *     passkey.
          *
          *     `oauth` lists the forges the owner can sign in with: linked, with the
-         *     account recorded, and opted in to sign-in. The per-forge opt-in in
-         *     Settings does not exist yet, so no forge is opted in and `oauth` is
-         *     always empty for now. It carries no host, login or
-         *     account id, only what the page needs to draw a button.
+         *     account recorded, and opted in to sign-in
+         *     (`PUT /api/v1/connections/{forge}/sign-in`, off by default). It carries
+         *     no host, login or account id, only what the page needs to draw a button.
          */
         get: operations["getAuthMethods"];
         put?: never;
@@ -531,6 +530,31 @@ export interface paths {
          */
         get: operations["finishForgejoConnection"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{forge}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow, or stop allowing, sign-in with a connected forge account
+         * @description The per-forge opt-in for signing in to the dashboard with the account
+         *     linked for that forge. Off for every new link, and reset when
+         *     the forge is linked again. Turning it on needs the account id recorded
+         *     at link time; a link from before that was recorded answers 409 and
+         *     needs reconnecting. A browser session only: a personal API token is
+         *     refused with 403.
+         */
+        put: operations["setConnectionSignIn"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3571,6 +3595,9 @@ export interface components {
          * @enum {string}
          */
         SignInReturnTo: "setup" | "settings";
+        ConnectionSignInRequest: {
+            enabled: boolean;
+        };
         ConnectionAuthorizeResponse: {
             /** Format: uri */
             authorizeUrl: string;
@@ -8423,6 +8450,75 @@ export interface operations {
             };
             /** @description An API token was presented without a session cookie, and it is not valid. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setConnectionSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                forge: "github" | "forgejo";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON or leaves out `enabled`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A personal API token was presented. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a forge, or that forge is not connected. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The link has no account recorded. Reconnect the forge first. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
