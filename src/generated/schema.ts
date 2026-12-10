@@ -2296,13 +2296,49 @@ export interface paths {
          * The running server's own version
          * @description The tag goreleaser stamped the running binary with ("dev" for a
          *     build outside the release pipeline). Needs a session or an API
-         *     token: a signed-out visitor learns nothing about the release,
-         *     since a version tells an attacker which known weaknesses to try.
+         *     token. It also says which major API version the server speaks. The
+         *     release tag alone is public, on `GET /api/v1/status`, because a page
+         *     that lost its connection has to compare it with its own.
          *     The footer of every signed-in page reads it. It stays at this
          *     address, outside `/api/v1`, because it says which major versions
          *     the server speaks.
          */
         get: operations["getVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the service is starting, ready or stopping
+         * @description Answers without a session or token, and without a call to either
+         *     forge or a read of the database, so a page can poll it cheaply while
+         *     the service restarts. It says which part of its life the server is in,
+         *     and which release it runs. It is never cached: every answer is read
+         *     fresh from the running process.
+         *
+         *     `starting` holds until the first live read of the forges since this
+         *     process started has finished, whether each forge answered or failed,
+         *     or until the grace `/readyz` allows for that first read has run out,
+         *     so a stuck read can't hold the phase for good. A server that answers
+         *     from its saved snapshot is still `starting` until then. When nothing
+         *     is connected yet there is nothing to read, so the phase is `ready`,
+         *     and connecting a forge later does not turn it back to `starting`.
+         *     `stopping` is set when the shutdown drain begins. A server in that
+         *     phase still answers this request with 200: the body carries the
+         *     phase, where `/readyz` answers 503.
+         */
+        get: operations["getStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2956,6 +2992,23 @@ export interface components {
             /**
              * @description The release tag this binary was built from, with no leading
              *     "v" — or "dev" for a build outside the release pipeline.
+             * @example 0.12.1
+             * @example dev
+             */
+            version: string;
+        };
+        Status: {
+            /**
+             * @description `starting`: the first live read of the forges since the process
+             *     started has not finished. `ready`: it has, or there was nothing to
+             *     read. `stopping`: the server has begun to shut down.
+             * @enum {string}
+             */
+            phase: "starting" | "ready" | "stopping";
+            /**
+             * @description The release tag this binary was built from, with no leading
+             *     "v", or "dev" for a build outside the release pipeline. A page
+             *     built from another release knows a new one was deployed.
              * @example 0.12.1
              * @example dev
              */
@@ -11502,6 +11555,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The phase and the running release. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "phase": "ready",
+                     *       "version": "0.12.1"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Status"];
                 };
             };
         };
