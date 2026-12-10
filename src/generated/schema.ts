@@ -125,6 +125,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/oauth/{forge}/begin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start signing in with a connected forge account
+         * @description Unauthenticated, and never cached. Starts a sign-in with the account the
+         *     owner linked for `forge` and allowed to sign in
+         *     (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+         *     consent page. The browser goes there, and the forge sends it back to the
+         *     connect callback, which finishes the sign-in.
+         *
+         *     The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+         *     `SameSite=Lax` cookie. Only the browser that holds it can finish this
+         *     attempt, so a sign-in can't be started in one browser and completed in
+         *     another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+         *     localhost.
+         *
+         *     `next` is the page to open once signed in. It must be a path on this
+         *     site: one `/` first, never `//` or a backslash, no control characters.
+         *     Anything else is 400 `invalid_next`.
+         *
+         *     A forge that isn't on offer, for any reason, answers the same 404
+         *     `not_available`: not opted in, not linked, no client on this server, or
+         *     no account holds a passkey yet. The same list is on
+         *     `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+         *     the answer is 429 `rate_limited` with `Retry-After`.
+         */
+        post: operations["beginAuthOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login/finish": {
         parameters: {
             query?: never;
@@ -3215,6 +3255,17 @@ export interface components {
         RegistrationStatus: {
             /** @description True only when the instance has zero registered users. */
             open: boolean;
+        };
+        AuthOAuthBeginRequest: {
+            /**
+             * @description A path on this site to open once signed in.
+             * @example /pulls
+             */
+            next?: string;
+        };
+        AuthOAuthBeginResponse: {
+            /** Format: uri */
+            url: string;
         };
         AuthMethods: {
             /** @description True once an account holds a passkey. */
@@ -7728,6 +7779,74 @@ export interface operations {
                 };
             };
             429: components["responses"]["AuthRateLimited"];
+        };
+    };
+    beginAuthOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                forge: "github" | "forgejo";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AuthOAuthBeginRequest"];
+            };
+        };
+        responses: {
+            /** @description Where to send the browser. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The `__Host-fd_login` browser cookie. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthOAuthBeginResponse"];
+                };
+            };
+            /** @description The body isn't JSON (`invalid_request`), or `next` isn't a path on this site (`invalid_next`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That forge is not on offer (`not_available`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many sign-ins are waiting (`rate_limited`), or this address is over its allowance. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server could not start the sign-in (`internal`). */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     finishLogin: {
