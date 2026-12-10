@@ -2159,7 +2159,9 @@ export interface paths {
          *     page holds at most `limit` issues. When more remain, `nextCursor` is the cursor for
          *     the next page and `moreUrl` is the milestone's issue list on the
          *     forge. `moreUrl` is null when nothing is cut off, which is when
-         *     `nextCursor` is null.
+         *     `nextCursor` is null. A cursor that lands past the last issue,
+         *     because issues closed while a client was paging, answers 200 with
+         *     empty `items` and a null `nextCursor`, and is not saved.
          *
          *     Each item is the Issues overview row (see `MilestoneIssue`) with its
          *     `state`, `closedAt` and `closedBy`. The pull requests that link to an
@@ -11545,7 +11547,11 @@ export interface operations {
                  *     milestone and `state`. Opaque: a client passes it back as it is.
                  *     Absent asks for the first page. A cursor is only valid with the
                  *     `state` it came from: one given with a different `state`, or one
-                 *     that isn't valid at all, is a 400.
+                 *     that isn't valid at all, is a 400. One that is valid but lands
+                 *     past the last issue, because issues closed while a client was
+                 *     paging, answers 200 with no `items` and a null `nextCursor`, so
+                 *     the list ends. That answer is not saved: `cached=true` for the
+                 *     same cursor is a 404.
                  */
                 cursor?: string;
                 /**
