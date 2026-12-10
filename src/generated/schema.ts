@@ -5306,6 +5306,20 @@ export interface components {
             updatedAt: string;
             ci: components["schemas"]["CIStatus"];
             checks: components["schemas"]["CheckCounts"];
+            /**
+             * @description True when the pipeline is waiting for a runner and nothing has
+             *     started: `ci` reads `pending`, no check is running, every check that has
+             *     not finished is known to be queued (`checks.queued` equals
+             *     `checks.waiting`, and is above 0), and none is held for approval or
+             *     ungradable. Checks that already finished may sit beside the queued
+             *     ones. False when anything runs, when a workflow is held for
+             *     approval (`awaitingWorkflowApproval`, `checks.held`), and when the
+             *     forge does not say which waiting checks are queued, as with a
+             *     pending commit status. It is a fact beside `ci`, not a new value of
+             *     it, so `ci` reads exactly as before. Always sent; a client that
+             *     may talk to an older server reads a missing one as false.
+             */
+            queuedOnly?: boolean;
             mergeStatus: components["schemas"]["MergeStatus"];
             /**
              * @description Forgejo only, and only with mergeStatus "conflicting". True when a
@@ -6659,6 +6673,20 @@ export interface components {
              */
             runUrl: string;
             checks: components["schemas"]["CheckCounts"];
+            /**
+             * @description True when the pipeline is waiting for a runner and nothing has
+             *     started: `status` reads "running", no check is running, every check
+             *     that has not finished is known to be queued (`checks.queued` equals
+             *     `checks.waiting`, and is above 0), and none is held for approval or
+             *     ungradable. Checks that already finished may sit beside the queued
+             *     ones. False when anything runs, when a workflow is held for
+             *     approval (`status` reads "awaiting_approval", or `checks.held` is above 0), and when the
+             *     forge does not say which waiting checks are queued, as with a
+             *     pending commit status. It is a fact beside `status`, not a new value of
+             *     it, so `status` reads exactly as before. Always sent; a client that
+             *     may talk to an older server reads a missing one as false.
+             */
+            queuedOnly?: boolean;
             /**
              * @description What each workflow run attempt on the newest commit did, the
              *     facts `status`, `failingJobs` and `checks` were worked out from,
