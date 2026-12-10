@@ -3177,6 +3177,12 @@ export interface components {
              *     so a client can mark that input without parsing `error`.
              */
             field?: string;
+            /**
+             * @description A stable name for the refusal, present where a client acts on it.
+             *     `passkey_required` means the session began with a forge sign-in,
+             *     which can't add a passkey or disconnect a forge.
+             */
+            code?: string;
         };
         /** @description A read the forge rate-limited. */
         RateLimitedError: components["schemas"]["Error"] & {
@@ -3358,6 +3364,14 @@ export interface components {
         SessionUser: {
             username: string;
             displayName: string;
+            /**
+             * @description How the session began. A `forge` session started with a connected
+             *     forge account and can't add a passkey or disconnect a forge. A
+             *     request with a personal API token and no cookie reports `passkey`,
+             *     since a token can do both.
+             * @enum {string}
+             */
+            kind: "passkey" | "forge";
         };
         /**
          * @description The signed-in user's own GitHub/Forgejo configuration. Never
@@ -8022,6 +8036,18 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /**
+             * @description The session began with a forge sign-in, which can't add a passkey. The
+             *     error's `code` is `passkey_required`: sign in with a passkey first.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     finishAddCredential: {
@@ -8073,6 +8099,18 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description The session began with a forge sign-in, which can't add a passkey. The
+             *     error's `code` is `passkey_required`: sign in with a passkey first.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8572,6 +8610,18 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /**
+             * @description The session began with a forge sign-in, which can't disconnect a forge. The
+             *     error's `code` is `passkey_required`: sign in with a passkey first.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     finishForgejoConnection: {
@@ -8751,6 +8801,18 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description The session began with a forge sign-in, which can't disconnect a forge. The
+             *     error's `code` is `passkey_required`: sign in with a passkey first.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
