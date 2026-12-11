@@ -4947,6 +4947,25 @@ export interface components {
                  * @description The milestone's page on its forge.
                  */
                 url: string;
+                /**
+                 * @description The milestone's description as its forge holds it, empty or
+                 *     absent when it has none, and absent on the answer to a `cached`
+                 *     read that nothing was kept for. Untrusted text: a client shows
+                 *     it as plain text, never as markup.
+                 */
+                description?: string;
+                /**
+                 * Format: date-time
+                 * @description When the forge created the milestone. Absent where the
+                 *     dashboard has not read it from the forge.
+                 */
+                createdAt?: string;
+                /**
+                 * Format: date-time
+                 * @description When the forge closed the milestone. Absent while it is open
+                 *     or where the dashboard has not read it from the forge.
+                 */
+                closedAt?: string | null;
             };
             /** @description Open issues in the milestone, pull requests not counted. */
             openCount: number;
