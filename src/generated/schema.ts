@@ -5457,11 +5457,14 @@ export interface components {
          *     status is in ForgeHealth.upstreamStatus. "unauthorized" covers both a
          *     bad token and a forbidden request; "not_found" usually means a wrong
          *     instance URL. "conflict" is only ever returned from a pull-request
-         *     write — the forge reports the PR itself isn't currently mergeable. "unknown" covers a signal this
-         *     service doesn't recognize, rather than a guessed-at specific cause.
+         *     write — the forge reports the PR itself isn't currently mergeable.
+         *     "signin_expired" is a read that needed the connected user's sign-in
+         *     and had no usable token, so the person has to sign in again.
+         *     "unknown" covers a signal this service doesn't recognize, rather than
+         *     a guessed-at specific cause.
          * @enum {string}
          */
-        ForgeErrorKind: "unreachable" | "upstream_error" | "unauthorized" | "not_found" | "rate_limited" | "conflict" | "unknown";
+        ForgeErrorKind: "unreachable" | "upstream_error" | "unauthorized" | "not_found" | "rate_limited" | "conflict" | "signin_expired" | "unknown";
         ForgeHealth: {
             forge: components["schemas"]["Forge"];
             /** @description Whether the last refresh attempt against this forge succeeded. */
