@@ -3778,6 +3778,15 @@ export interface components {
             /** @description Null means they could not be checked; an empty list means nothing is missing. */
             missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
             /**
+             * @description Each saved installation with the permissions it has not accepted.
+             *     GitHub holds a permission the app gained later until an owner of
+             *     the installation accepts it, so `missingPermissions` can be empty
+             *     while one organization still lacks a permission. Empty for a
+             *     server app, and in the answer to a save, which does not read
+             *     installations.
+             */
+            installations: components["schemas"]["GitHubAppInstallation"][];
+            /**
              * @description `unmanaged`: the board was never asked to set it. `set`: it was
              *     asked, and GitHub took the address and secret; `set` can now appear
              *     on `GET`, for an app entered by hand as well as one the board
@@ -3792,6 +3801,14 @@ export interface components {
              * @enum {string}
              */
             webhook: "unmanaged" | "set" | "not_set";
+        };
+        GitHubAppInstallation: {
+            /** Format: int64 */
+            id: number;
+            /** @description The account or organization; empty when never recorded. */
+            accountLogin: string;
+            /** @description Null means they could not be checked; an empty list means nothing is missing. */
+            missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
         };
         GitHubAppFallback: {
             /** @enum {string} */
