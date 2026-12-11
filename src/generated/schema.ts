@@ -7739,6 +7739,7 @@ export interface components {
          */
         AuthRateLimited: {
             headers: {
+                "X-Request-Id": components["headers"]["XRequestId"];
                 /** @description Seconds until this address may make another of these requests. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
@@ -7777,7 +7778,14 @@ export interface components {
         QueryIncludeDrafts: boolean;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /**
+         * @description The id of this request. The server's log line for it repeats the id
+         *     as `request_id`. A caller's own `X-Request-Id` of up to 64 letters,
+         *     digits, `-` or `_` is kept; anything else is replaced.
+         */
+        XRequestId: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
