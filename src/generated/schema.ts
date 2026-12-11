@@ -1849,6 +1849,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pull-requests/bot-rebase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+         * @description One action for every dependency bot. The server reads the pull
+         *     request's author and picks the bot's own mechanism, so a caller
+         *     never names the bot: `@dependabot rebase` or `@dependabot recreate`
+         *     as a comment for a Dependabot pull request on GitHub, and for a
+         *     Renovate pull request the `rebase-check` checkbox in the body (or
+         *     the signed-in user's own rebase label when the body has none).
+         *     `action` is validated server-side and nothing else is ever sent.
+         *
+         *     `rebase` works for both bots. `recreate` is Dependabot's own
+         *     command and Renovate has no equivalent, so it is refused with
+         *     `unsupported`. Dependabot doesn't run on Forgejo, so every action
+         *     on a Forgejo Dependabot pull request is `unsupported` too. A
+         *     refusal made for `unsupported` never reaches the forge.
+         *
+         *     When the forge refuses, the server re-reads the pull request and
+         *     answers an `ActionError` (see Merge): `already_merged` or
+         *     `already_closed` when the row was stale, otherwise a `code` and a
+         *     plain-words `message` safe to show a person.
+         */
+        post: operations["postPullRequestBotRebase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pull-requests/bot-rebase/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+         * @description Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+         *     asked for, where the bot's mechanism can be taken back. Today that
+         *     is a Renovate pull request whose `rebase-check` box is ticked:
+         *     the box is unticked and nothing else in the body changes. Renovate
+         *     looks at the box on its next run, so a rebase it has already
+         *     started is not stopped. A Dependabot comment can't be unsent, and
+         *     a request made with the rebase label has no checkbox, so neither
+         *     has a cancel.
+         */
+        post: operations["cancelPullRequestBotRebase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pull-requests/rerunnable": {
         parameters: {
             query?: never;
@@ -3254,6 +3318,10 @@ export interface components {
              *     mean the dashboard's row was stale: the pull request has
              *     nothing left to merge.
              *
+             *     `unsupported` belongs to the dependency-bot actions: the bot has
+             *     no such action (Renovate has no recreate) or doesn't run on that
+             *     forge (Dependabot on Forgejo). Nothing was sent to the forge.
+             *
              *     `not_reopenable` belongs to Reopen: the pull request is still
              *     closed and the forge won't reopen it, usually because its
              *     branch was deleted or rewritten after the close.
@@ -4274,6 +4342,27 @@ export interface components {
              * @enum {string}
              */
             action: "rebase" | "recreate";
+        };
+        /** @description Which pull request to act on, and what to ask its dependency bot. The server picks the bot from the pull request's author. */
+        PullRequestBotRebaseRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard. */
+            fullName: string;
+            /** @description Matching a PullRequest.number from GET /api/v1/dashboard. */
+            number: number;
+            /**
+             * @description What to ask the bot for. `recreate` is Dependabot's alone; Renovate answers `unsupported`.
+             * @enum {string}
+             */
+            action: "rebase" | "recreate";
+        };
+        /** @description Which pull request to take a requested rebase back from. */
+        PullRequestBotCancelRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard. */
+            fullName: string;
+            /** @description Matching a PullRequest.number from GET /api/v1/dashboard. */
+            number: number;
         };
         /** @enum {string} */
         Forge: "github" | "forgejo";
@@ -11168,6 +11257,216 @@ export interface operations {
                 };
             };
             /** @description The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+        };
+    };
+    postPullRequestBotRebase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PullRequestBotRebaseRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description Asked. The request is recorded as `botRequest` on the pull
+             *     request in the next snapshot.
+             */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The request body wasn't valid JSON, `action` wasn't "rebase"
+             *     or "recreate", `fullName` wasn't "owner/repo", no credentials
+             *     are saved for that forge, or that forge's client can't do what
+             *     the bot's mechanism needs.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rejected the request as unauthorized, because the saved token's scope doesn't cover it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /**
+             * @description Not done, and nothing was sent to the forge unless the forge
+             *     itself refused. `code` says why: `unsupported` (the bot has no
+             *     such action, or doesn't run on that forge), `not_mergeable`
+             *     (the pull request isn't a dependency bot's, or isn't on the
+             *     board yet), `already_requested`
+             *     (a Renovate rebase is already asked for), or
+             *     `dependabot_unavailable` (the GitHub credential is an App with
+             *     no personal token saved, which Dependabot ignores).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. `error` says which. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+        };
+    };
+    cancelPullRequestBotRebase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PullRequestBotCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request body wasn't valid JSON, `fullName` wasn't "owner/repo", or no credentials are saved for that forge. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rejected the request as unauthorized. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /**
+             * @description Nothing was changed. `unsupported` when the pull request's bot
+             *     has nothing to take back, or `not_mergeable` when no rebase
+             *     was asked for, the pull request isn't a dependency bot's, or
+             *     it isn't on the board yet.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The server couldn't read or write its own settings, or its database. `error` says which. */
             500: {
                 headers: {
                     [name: string]: unknown;
