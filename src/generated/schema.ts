@@ -6272,10 +6272,22 @@ export interface components {
             /**
              * @description True when this is a green dependency pull request that is behind
              *     its base branch with something left to merge, and isn't a draft or
-             *     hidden: what the "behind the base branch" chip lists, and what the
-             *     Bots menu pill's `behind` number counts. Always present.
+             *     hidden: what the "behind the base branch" chip lists. Always
+             *     present.
              */
             greenBehindBase: boolean;
+            /**
+             * @description True when this pull request is in its page's `behindBase` nav
+             *     count: behind its base branch with something left to merge, CI not
+             *     failing, not a draft, not hidden. Always present.
+             */
+            navBehind: boolean;
+            /**
+             * @description True when this pull request is in its page's `inConflict` nav
+             *     count: in conflict with its base branch at any CI state, not a
+             *     draft, not hidden. Always present.
+             */
+            navConflict: boolean;
             /**
              * @description True when a review is outstanding: the forge requires one, or a
              *     reviewer was asked and hasn't answered, and the pull request
@@ -6850,12 +6862,12 @@ export interface components {
         };
         /**
          * @description The numbers for one group of pull requests. `running`, `failed`,
-         *     `passed` and
-         *     `cancelled` count the pull requests whose CI is pending, failing,
-         *     succeeded and cancelled, and `noChecks` those with no checks at all.
-         *     One held for workflow approval is in `total` only, so the numbers
-         *     need not add up. `behind` is not a part of `total` at all: it is a note
-         *     on `passed`. All seven are always present.
+         *     `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+         *     each pull request is in exactly one of them, so they add up to it.
+         *     `behindBase` and `inConflict` are not parts of `total`. They are facts
+         *     about the same pull requests, so a client can mark the group that holds
+         *     one. A draft, a hidden pull request and an empty one (behind only) are
+         *     counted nowhere. All nine are always present.
          */
         NavPullRequestCount: {
             /** @description How many pull requests are in the group. */
@@ -6884,11 +6896,24 @@ export interface components {
              */
             noChecks: number;
             /**
-             * @description How many of the `passed` ones are behind their base branch, with
-             *     something left to merge. Counted for `dependency` pull
-             *     requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
+             * @description How many of them failed only because workflow runs wait for
+             *     someone to approve them (`awaitingWorkflowApproval`). Nothing
+             *     failed, so they are not in `failed`.
              */
-            behind: number;
+            awaitingApproval: number;
+            /**
+             * @description How many of them are behind their base branch with something left
+             *     to merge (`outOfDate`) and have CI that is not failing. Any kind of
+             *     pull request counts, on every page. Not a part of `total`: it is
+             *     the sum of the pull requests' `navBehind`.
+             */
+            behindBase: number;
+            /**
+             * @description How many of them are in conflict with their base branch, whatever
+             *     their CI. Not a part of `total`: it is the sum of the pull requests'
+             *     `navConflict`.
+             */
+            inConflict: number;
         };
         NavIssueCount: {
             /**
