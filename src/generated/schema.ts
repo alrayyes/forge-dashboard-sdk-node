@@ -6547,6 +6547,26 @@ export interface components {
              *     nothing. Null otherwise.
              */
             unavailable: null | components["schemas"]["AutoUpdateUnavailable"];
+            /**
+             * @description Why the branch is still behind: the last automatic update was
+             *     refused or failed. Absent when none did, or when nothing is going
+             *     to try again.
+             */
+            failure?: components["schemas"]["AutoUpdateFailure"];
+        };
+        AutoUpdateFailure: {
+            /** @enum {string} */
+            code: "unreachable" | "upstream_error" | "unauthorized" | "not_found" | "rate_limited" | "conflict" | "signin_expired" | "unknown";
+            /** @description A sentence a client can show as it is. */
+            reason: string;
+            /** Format: date-time */
+            failedAt: string;
+            /**
+             * Format: date-time
+             * @description The earliest the update is tried again, sooner if the pull request
+             *     moves, or its base branch does after a conflict.
+             */
+            retryAt: string;
         };
         AutoUpdateUnavailable: {
             /** @enum {string} */
