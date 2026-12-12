@@ -156,7 +156,8 @@ export interface paths {
          *     `not_available`: not opted in, not linked, no client on this server, or
          *     no account holds a passkey yet. The same list is on
          *     `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-         *     the answer is 429 `rate_limited` with `Retry-After`.
+         *     the answer is 429 `rate_limited` with `Retry-After`. One client address
+         *     holds at most 20 of them: its next one replaces its own oldest.
          */
         post: operations["beginAuthOAuth"];
         delete?: never;
@@ -578,7 +579,10 @@ export interface paths {
          *     chosen at begin, else `/`. Anything else redirects to `/login.html` with
          *     `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
          *     `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-         *     `account_unreadable` or `internal`.
+         *     `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+         *     callback counts against the address's sign-in allowance
+         *     (`AuthRateLimited`); past it the attempt is dropped and the redirect
+         *     says `rate_limited`, not 429. A connection's callback isn't counted.
          */
         get: operations["finishForgejoConnection"];
         put?: never;
@@ -709,7 +713,10 @@ export interface paths {
          *     chosen at begin, else `/`. Anything else redirects to `/login.html` with
          *     `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
          *     `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-         *     `account_unreadable` or `internal`.
+         *     `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+         *     callback counts against the address's sign-in allowance
+         *     (`AuthRateLimited`); past it the attempt is dropped and the redirect
+         *     says `rate_limited`, not 429. A connection's callback isn't counted.
          */
         get: operations["finishGitHubConnection"];
         put?: never;
@@ -2802,6 +2809,11 @@ export interface paths {
          *     snapshot — for retrying right away after a forge was only
          *     briefly unreachable, instead of waiting for the next scheduled
          *     background refresh.
+         *
+         *     A call that fetches and sends `reread: true`, as "Refresh now" does,
+         *     also reads advisories and branch rules again instead of using the
+         *     cached answers. On Forgejo it waits up to 20 seconds for the advisory
+         *     reads; later answers show on the next refresh.
          *
          *     The server holds a five-second cooldown, so this can't
          *     be used to hammer a forge's API budget. A call inside that
@@ -8004,12 +8016,16 @@ export interface components {
          * @description This address made too many sign-in or registration requests. The
          *     four ceremony endpoints (`/api/v1/auth/register/begin`,
          *     `/api/v1/auth/register/finish`, `/api/v1/auth/login/begin` and
-         *     `/api/v1/auth/login/finish`) share one allowance per client address: a
-         *     burst of 10 requests, then one more every 6 seconds. A person signing
-         *     in uses two requests, so they never reach it. Wait `Retry-After`
-         *     seconds and try again. The client address is the connection's own, or
-         *     the one a trusted reverse proxy forwarded in `X-Forwarded-For`; see
-         *     the `TRUSTED_PROXIES` setting in the configuration docs.
+         *     `/api/v1/auth/login/finish`), the forge sign-in's begin
+         *     (`/api/v1/auth/oauth/{forge}/begin`) and its callback share one
+         *     allowance per client address: a burst of 10 requests, then one more
+         *     every 6 seconds. A person signing in uses two requests, so one with an
+         *     address of their own doesn't reach it. Visitors a trusted proxy gives
+         *     no address share one larger bucket, which others can use up. Wait
+         *     `Retry-After` seconds and try again. The client address is the
+         *     connection's own, or the one a trusted reverse proxy forwarded in
+         *     `X-Forwarded-For`; see the `TRUSTED_PROXIES` setting in the
+         *     configuration docs.
          */
         AuthRateLimited: {
             headers: {
@@ -13139,7 +13155,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Read cached advisories and branch rules from the forge
+                     *     again. It costs extra calls, so send it only for a person's
+                     *     own request.
+                     * @default false
+                     */
+                    reread?: boolean;
+                };
+            };
+        };
         responses: {
             /**
              * @description The freshly refreshed snapshot, or, when `Retry-After` is
@@ -13159,6 +13187,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description The body is not valid JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description No valid session cookie was presented. */
