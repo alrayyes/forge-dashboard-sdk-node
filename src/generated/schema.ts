@@ -3640,7 +3640,8 @@ export interface components {
              *     a repo (Renovate's own `rebaseLabel` config option — genuinely
              *     per-repo configurable, so this is a user-set override rather
              *     than a hardcoded constant). Empty means Renovate's own
-             *     documented default, `rebase`.
+             *     documented default, `rebase`. The same value as botRebaseLabel,
+             *     which new clients use.
              */
             renovateRebaseLabel: string;
             /**
@@ -3652,8 +3653,21 @@ export interface components {
              *     Renovate's own rebase, with Update branch listed beside it, and is a
              *     `dependency`.
              *     Matched case-insensitively. Empty means only the GitHub slugs.
+             *     The same list as botAuthors, which new clients use.
              */
             renovateAuthors: string[];
+            /**
+             * @description The label a repository's bot listens for to rebase or retry one of
+             *     its pull requests. Today that bot is Renovate (its `rebaseLabel`
+             *     option); empty means its default, `rebase`.
+             */
+            botRebaseLabel: string;
+            /**
+             * @description The logins that are a dependency bot on the user's forges beyond
+             *     the ones recognised without being listed. A pull request by one of
+             *     these gets the bot's own rebase. Matched case-insensitively.
+             */
+            botAuthors: string[];
             /**
              * @description Other hosts a Forgejo avatar was refused for lately: the image
              *     proxy fetches from the saved instance and from Gravatar and
@@ -3745,6 +3759,8 @@ export interface components {
             webhookConfigured: boolean;
             renovateRebaseLabel: string;
             renovateAuthors: string[];
+            botRebaseLabel: string;
+            botAuthors: string[];
             hideDependencyDashboard: boolean;
             ignoredTitles: string[];
             ignoredTitleCounts: (number | null)[];
@@ -3825,6 +3841,23 @@ export interface components {
              *     (ignoring case) are dropped.
              */
             renovateAuthors?: string[] | null;
+            /**
+             * @description SettingsResponse.botRebaseLabel. It saves the same value as
+             *     renovateRebaseLabel, so a client can send back the whole object it
+             *     read with either one changed: of two different values, the one that
+             *     differs from what is saved wins. A 400 naming `botRebaseLabel`,
+             *     with nothing saved, only when both differ from what is saved and
+             *     from each other.
+             */
+            botRebaseLabel?: string | null;
+            /**
+             * @description SettingsResponse.botAuthors. It replaces the same list as
+             *     renovateAuthors, with the same trimming. Of two different lists,
+             *     compared once trimmed, the one that differs from what is saved
+             *     wins. A 400 naming `botAuthors`, with nothing saved, only when both
+             *     differ from what is saved and from each other.
+             */
+            botAuthors?: string[] | null;
             /**
              * @description Replaces the saved choice; omitting the property keeps it. See
              *     SettingsResponse.hideDependencyDashboard.
