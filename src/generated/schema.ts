@@ -6088,8 +6088,8 @@ export interface components {
              *     landing yet, or null. The server keeps it, so a reload during the
              *     wait still shows it. It is dropped once a snapshot from a fetch
              *     started after the request shows the pull request no longer
-             *     behind, or when the pull request is gone. Held in memory per
-             *     account: a server restart forgets it.
+             *     behind or with a new head commit, or when the pull request is
+             *     gone. Held in memory per account: a server restart forgets it.
              */
             updateRequest?: null | components["schemas"]["UpdateRequest"];
             /**
