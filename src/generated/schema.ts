@@ -3219,8 +3219,8 @@ export interface paths {
          *     limited time and number, so `cut` is true when the answer is not all
          *     of what was asked for, and `earliest` is the oldest event still kept.
          *
-         *     A `webhook` event is one delivery a forge sent, with `delivery` as its
-         *     `subject` and as its `code` what became of it: `accepted`,
+         *     A `webhook` event with `delivery` as its `subject` is one delivery a
+         *     forge sent, and its `code` says what became of it: `accepted`,
          *     `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
          *     `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
          *     names the forge, the event, the delivery id, the repository of a kept
@@ -3230,6 +3230,16 @@ export interface paths {
          *     was answered, refused or not: it has no `request` event of its own. A
          *     delivery that failed before it was recorded has a `request` event
          *     instead.
+         *
+         *     A `webhook` event with `hook` as its `subject` is a repository's webhook
+         *     the server couldn't create or bring up to date on its own. Its `code`
+         *     is `unavailable` (the forge was rate limited, unreachable or failing,
+         *     so the server tries again), `refused` or `failed`. `attrs` names the
+         *     forge, the repository, the `operation` (`create`, `upgrade` or
+         *     `rewrite_secret`) and, when the forge gave one, the `errorKind`.
+         *     `status` is set when the forge itself failed. The error's own text is
+         *     left out. The same failure, with the same `code` and `errorKind`, is
+         *     recorded once an hour at most.
          *
          *     A successful read of this route is not itself recorded.
          */
@@ -3317,7 +3327,7 @@ export interface components {
             type: "request" | "stream" | "forge_call" | "mcp_call" | "webhook";
             /** @enum {string} */
             severity: "info" | "warn" | "error";
-            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, or `delivery` for a webhook delivery. */
+            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, or `hook` for a webhook the server couldn't create or update. */
             subject?: string;
             method?: string;
             status?: number;
