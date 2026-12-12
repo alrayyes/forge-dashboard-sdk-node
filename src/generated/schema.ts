@@ -3201,8 +3201,12 @@ export interface paths {
         /**
          * What the server did, newest page first
          * @description The events the server keeps about itself: requests it answered, calls it
-         *     made to a forge and tools agents called over MCP. Live streams show as
-         *     requests; the `stream` type matches nothing yet. An `mcp_call` event
+         *     made to a forge, tools agents called over MCP and live dashboard streams.
+         *     A `stream` event has `stream` as its `subject` and says `opened` as its
+         *     `code`, then why it ended: `client_gone`, `restarting` (the server was
+         *     shutting down), `write_failed` or `closed` (nothing more to send). Both
+         *     carry the stream's `X-Request-Id` as `attrs.request_id`, and the second
+         *     how long it was open as `durationMs`. An `mcp_call` event
          *     names the tool as its `subject` (`unknown` for a name the server
          *     doesn't serve), says `done`, `failed` or `refused` (no valid
          *     credential) as its `code`, and never holds an argument or a result. A
@@ -3297,7 +3301,7 @@ export interface components {
             type: "request" | "stream" | "forge_call" | "mcp_call";
             /** @enum {string} */
             severity: "info" | "warn" | "error";
-            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, or for an MCP call the tool's name. */
+            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, or `stream` for a live stream. */
             subject?: string;
             method?: string;
             status?: number;
@@ -3980,8 +3984,7 @@ export interface components {
              *     GitHub holds a permission the app gained later until an owner of
              *     the installation accepts it, so `missingPermissions` can be empty
              *     while one organization still lacks a permission. Empty for a
-             *     server app without its key, and in the answer to a save, which
-             *     does not read installations.
+             *     server app without its key.
              */
             installations: components["schemas"]["GitHubAppInstallation"][];
             /**
