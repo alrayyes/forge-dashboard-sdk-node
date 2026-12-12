@@ -3660,6 +3660,14 @@ export interface components {
             /** @description `forgejoOAuthNeedsSignIn` for the linked GitHub account. */
             githubOAuthNeedsSignIn?: boolean;
             /**
+             * @description True when the owner allowed the linked Forgejo account to sign in to
+             *     the dashboard (`PUT /api/v1/connections/{forge}/sign-in`). Absent
+             *     otherwise: off is the default for every new link.
+             */
+            forgejoSignInEnabled?: boolean;
+            /** @description `forgejoSignInEnabled` for the linked GitHub account. */
+            githubSignInEnabled?: boolean;
+            /**
              * @description The login of the linked GitHub account, or an empty string when none
              *     is linked or GitHub can't be asked right now. Never a token.
              */
@@ -3778,6 +3786,8 @@ export interface components {
             githubOAuthConnected: boolean;
             forgejoOAuthNeedsSignIn?: boolean;
             githubOAuthNeedsSignIn?: boolean;
+            forgejoSignInEnabled?: boolean;
+            githubSignInEnabled?: boolean;
             githubLogin: string;
             /**
              * @description Whether this user's webhook token and secret exist. They are
