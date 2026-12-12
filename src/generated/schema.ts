@@ -3245,6 +3245,20 @@ export interface paths {
          *     same failure, with the same `code` and `errorKind`, is recorded once an
          *     hour at most.
          *
+         *     An `automation` event is what was decided about an automation, by the
+         *     server or when you armed, cancelled or queued something, short of a
+         *     write to a forge (those are `forge_call` events). Its `subject` is
+         *     `auto_merge`, `queued_action` or `merge_stack` and its `code` what was
+         *     decided: `armed` or `cleared` (the auto-merge this app holds),
+         *     `skipped`, `postponed`, `waiting`, `failed` or `refused`, or what the
+         *     server couldn't save or do: `not_armed`, `not_cleared`, `not_queued`,
+         *     `not_rescheduled`, `not_recorded`, `not_advanced` or `not_ended`.
+         *     `attrs` names the forge, the repository, the pull request, a fixed
+         *     `reason` word and, where there is one, the queued `action` or the
+         *     merge-stack `job`. No error text is kept. A wait or failure that goes on
+         *     is recorded once an hour, and one that comes back after clearing up at
+         *     once.
+         *
          *     A successful read of this route is not itself recorded.
          */
         get: operations["listServerEvents"];
@@ -3328,10 +3342,10 @@ export interface components {
              */
             at: string;
             /** @enum {string} */
-            type: "request" | "stream" | "forge_call" | "mcp_call" | "webhook";
+            type: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "automation";
             /** @enum {string} */
             severity: "info" | "warn" | "error";
-            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, or `hook` for a webhook the server couldn't check or maintain. */
+            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. */
             subject?: string;
             method?: string;
             status?: number;
@@ -13767,7 +13781,7 @@ export interface operations {
     listServerEvents: {
         parameters: {
             query?: {
-                type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook";
+                type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "automation";
                 /** @description Repeatable. An event about any of them matches. */
                 subject?: string[];
                 /** @description This severity or worse. */
