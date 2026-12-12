@@ -2435,8 +2435,11 @@ export interface paths {
          *     if it still applies; otherwise it records why it did nothing. It
          *     survives a page reload and a server restart.
          *
-         *     Only safe, idempotent actions can be queued: `update_branch`,
-         *     `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+         *     Only safe, idempotent actions can be queued: `update_branch` and a
+         *     bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+         *     `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+         *     bot opened answers 409 `not_mergeable`, and on a bot the forge
+         *     doesn't run 409 `unsupported`. Merge and Close are not
          *     queueable and answer 400: they would act unattended on a pull
          *     request whose checks or commits may have changed. To merge once
          *     the limit lifts, use the forge's own auto-merge.
@@ -6557,11 +6560,14 @@ export interface components {
         /** @description Which safe action to queue, on which pull request. */
         QueuedActionRequest: {
             /**
-             * @description The `AllowedAction.action` to run at the reset. Only these
-             *     three are queueable; Merge, Close and the rest answer 400.
+             * @description What to run at the reset. `bot_rebase` asks whichever bot opened
+             *     the pull request to rebase it, so the caller doesn't have to know
+             *     which one that is: the queued item carries that bot's own
+             *     `dependabot_rebase` or `renovate_rebase`. Merge, Close and the
+             *     rest answer 400.
              * @enum {string}
              */
-            action: "update_branch" | "dependabot_rebase" | "renovate_rebase";
+            action: "update_branch" | "bot_rebase" | "dependabot_rebase" | "renovate_rebase";
             forge: components["schemas"]["Forge"];
             /** @description "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard. */
             fullName: string;
@@ -12528,7 +12534,9 @@ export interface operations {
              *     limited, act directly. Otherwise the pull request's
              *     `allowedActions` has no usable entry for the action, with that
              *     entry's `code` and `message`, or `already_up_to_date` for a
-             *     pull request that isn't behind.
+             *     pull request that isn't behind. For `bot_rebase`, also
+             *     `not_mergeable` when no bot opened the pull request and
+             *     `unsupported` when its bot doesn't run on that forge.
              */
             409: {
                 headers: {
