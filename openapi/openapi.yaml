@@ -1091,7 +1091,9 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+        `account_unreadable`, `forge_unreachable`, `rate_limited` or
+        `internal`. `forge_unreachable` means the forge didn't answer, or
+        answered with a server error. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -1315,7 +1317,9 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+        `account_unreadable`, `forge_unreachable`, `rate_limited` or
+        `internal`. `forge_unreachable` means the forge didn't answer, or
+        answered with a server error. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -6065,6 +6069,18 @@ paths:
         limited time and number, so `cut` is true when the answer is not all
         of what was asked for, and `earliest` is the oldest event still kept.
 
+        A `webhook` event is one delivery a forge sent, with `delivery` as its
+        `subject` and as its `code` what became of it: `accepted`,
+        `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
+        `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
+        names the forge, the event, the delivery id, the repository of a kept
+        delivery and the request id. The repository is left out when the delivery
+        is for a GitHub App installation the account doesn't have. It holds no
+        payload, secret or signature. `method` and `status` say how the delivery
+        was answered, refused or not: it has no `request` event of its own. A
+        delivery that failed before it was recorded has a `request` event
+        instead.
+
         A successful read of this route is not itself recorded.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
@@ -6072,7 +6088,10 @@ paths:
         - name: type
           in: query
           schema:
-            { type: string, enum: [request, stream, forge_call, mcp_call] }
+            {
+              type: string,
+              enum: [request, stream, forge_call, mcp_call, webhook],
+            }
         - name: subject
           in: query
           description: Repeatable. An event about any of them matches.
@@ -6352,14 +6371,18 @@ components:
             format: date-time,
             description: "UTC, to the millisecond.",
           }
-        type: { type: string, enum: [request, stream, forge_call, mcp_call] }
+        type:
+          {
+            type: string,
+            enum: [request, stream, forge_call, mcp_call, webhook],
+          }
         severity: { type: string, enum: [info, warn, error] }
         subject:
           type: string
           description: >-
             What the event was about: a route pattern, for a forge call one of
-            ForgeCallSubject, for an MCP call the tool's name, or `stream` for a
-            live stream.
+            ForgeCallSubject, for an MCP call the tool's name, `stream` for a
+            live stream, or `delivery` for a webhook delivery.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }
