@@ -2271,7 +2271,9 @@ export interface paths {
          *     The answer is saved with the other details. Reading follows
          *     GET /api/v1/issues/details: `cached=true` answers with the saved read
          *     or a 404, and a 429 or 502 from the forge answers 200 with the saved
-         *     read and `stale` set. Without a saved read those are errors.
+         *     read and `stale` set. Without a saved read those are errors. A
+         *     `cached=true` answer may carry `current`, which says the live read can
+         *     be skipped (see `MilestoneIssues.current`).
          *
          *     Where `cached=true` finds nothing saved, a first-page read of `open` or
          *     `all` issues of a milestone the dashboard holds an open issue of is not
@@ -3183,10 +3185,13 @@ export interface paths {
         };
         /**
          * What the server did, newest page first
-         * @description The events the server keeps about itself: requests it answered and calls
-         *     it made to a forge. Live streams and calls agents made over MCP show as
-         *     requests; the `stream` and `mcp_call` types match nothing yet. A private
-         *     host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+         * @description The events the server keeps about itself: requests it answered, calls it
+         *     made to a forge and tools agents called over MCP. Live streams show as
+         *     requests; the `stream` type matches nothing yet. An `mcp_call` event
+         *     names the tool as its `subject` (`unknown` for a name the server
+         *     doesn't serve), says `done`, `failed` or `refused` (no valid
+         *     credential) as its `code`, and never holds an argument or a result. A
+         *     private host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
          *     `nextBefore` as `before` for the page before it. Events are kept for a
          *     limited time and number, so `cut` is true when the answer is not all
          *     of what was asked for, and `earliest` is the oldest event still kept.
@@ -3277,7 +3282,7 @@ export interface components {
             type: "request" | "stream" | "forge_call" | "mcp_call";
             /** @enum {string} */
             severity: "info" | "warn" | "error";
-            /** @description What the event was about: a route pattern, or for a forge call one of ForgeCallSubject. */
+            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, or for an MCP call the tool's name. */
             subject?: string;
             method?: string;
             status?: number;
@@ -5080,6 +5085,18 @@ export interface components {
              */
             closedCount: number | null;
             /**
+             * @description Set only on a `cached=true` answer, when the server can vouch that
+             *     nothing has changed since the read: the repository's webhook was
+             *     working when the read began and has been since, and no delivery
+             *     about its issues, pull requests or milestones arrived since the read
+             *     began or in the few seconds before it. It has no age limit. A
+             *     renamed, recoloured or deleted label sends nothing about an issue,
+             *     so it shows at the next live read. A client may then skip the live
+             *     read. Absent means read live. Always absent on Forgejo and after a
+             *     restart.
+             */
+            current?: boolean;
+            /**
              * @description False for the answer to a `cached` read that nothing was kept for,
              *     built from the open issues the dashboard already holds: it lists
              *     the open issues of the first page only, `closedCount` is null and
@@ -5265,11 +5282,14 @@ export interface components {
             /**
              * @description Set only on a `cached=true` answer, when the server can vouch that
              *     nothing shown has changed since the read: no comment, review, label,
-             *     edit or state delivery named this item since the read began, the
-             *     read is under a minute old (a reaction sends no event) and the forge
-             *     sends those events as webhooks. A client may then skip the live
-             *     read. Absent means read live. Always absent on Forgejo and after a
-             *     restart.
+             *     edit or state delivery named this item since the read began or in
+             *     the few seconds before it, the read is under a minute old (a
+             *     reaction sends no event) and the repository's webhook sends those
+             *     events: the last refresh found it, switched on and subscribed to
+             *     them, when the read began and since. A hook since seen broken, or
+             *     created or repaired by the dashboard, withdraws earlier reads. A
+             *     client may then skip the live read. Absent means read live. Always
+             *     absent on Forgejo and after a restart.
              */
             current?: boolean;
             description: components["schemas"]["DetailsBody"];
@@ -5335,11 +5355,14 @@ export interface components {
             /**
              * @description Set only on a `cached=true` answer, when the server can vouch that
              *     nothing shown has changed since the read: no comment, review, label,
-             *     edit or state delivery named this item since the read began, the
-             *     read is under a minute old (a reaction sends no event) and the forge
-             *     sends those events as webhooks. A client may then skip the live
-             *     read. Absent means read live. Always absent on Forgejo and after a
-             *     restart.
+             *     edit or state delivery named this item since the read began or in
+             *     the few seconds before it, the read is under a minute old (a
+             *     reaction sends no event) and the repository's webhook sends those
+             *     events: the last refresh found it, switched on and subscribed to
+             *     them, when the read began and since. A hook since seen broken, or
+             *     created or repaired by the dashboard, withdraws earlier reads. A
+             *     client may then skip the live read. Absent means read live. Always
+             *     absent on Forgejo and after a restart.
              */
             current?: boolean;
             /**
