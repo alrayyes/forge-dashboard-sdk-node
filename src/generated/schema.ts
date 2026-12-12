@@ -6273,8 +6273,9 @@ export interface components {
             /**
              * @description True when this open, non-draft pull request asks the signed-in
              *     user to review it, matched without regard to case against the
-             *     username saved in Settings for its forge. False when no
-             *     username is saved for that forge. Always present.
+             *     connected GitHub account's login, else the username saved in
+             *     Settings for its forge. False when neither is known. Always
+             *     present.
              */
             reviewRequestedFromMe: boolean;
             /**
