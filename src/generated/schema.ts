@@ -7384,19 +7384,28 @@ export interface components {
             url: string;
         };
         /**
-         * @description The numbers for one group of pull requests. `running`, `failed`,
+         * @description The numbers for one group of pull requests. `running`, `queued`,
+         *     `failed`,
          *     `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
          *     each pull request is in exactly one of them, so they add up to it.
          *     `behindBase` and `inConflict` are not parts of `total`. They are facts
          *     about the same pull requests, so a client can mark the group that holds
          *     one. A draft, a hidden pull request and an empty one (behind only) are
-         *     counted nowhere. All nine are always present.
+         *     counted nowhere. All ten are always present.
          */
         NavPullRequestCount: {
             /** @description How many pull requests are in the group. */
             total: number;
-            /** @description How many of them have CI that is still pending. */
+            /**
+             * @description How many of them have CI that is still pending, leaving out the
+             *     ones counted in `queued`.
+             */
             running: number;
+            /**
+             * @description How many of them have pending CI whose checks all wait for a
+             *     runner (`queuedOnly`).
+             */
+            queued: number;
             /**
              * @description How many of them have failing CI. A pull request whose only
              *     failure is workflow runs held until someone approves them
