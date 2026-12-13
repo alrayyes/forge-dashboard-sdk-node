@@ -1853,7 +1853,7 @@ export interface paths {
          *     nothing else in the body changes), which takes back the rebase
          *     that ticking it asked for. Renovate looks at the box on its next
          *     run, so a rebase it has already started is not stopped. The
-         *     pull request offers it as a `cancel_renovate_rebase` entry in
+         *     pull request offers it as a `cancel_bot_rebase` entry in
          *     `allowedActions`, which it does while the box is ticked. A request
          *     made with the rebase label has no checkbox, so it has no cancel.
          *
@@ -2457,8 +2457,8 @@ export interface paths {
          *     survives a page reload and a server restart.
          *
          *     Only safe, idempotent actions can be queued: `update_branch` and a
-         *     bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-         *     `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+         *     bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+         *     `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
          *     bot opened answers 409 `not_mergeable`, and on a bot the forge
          *     doesn't run 409 `unsupported`. Merge and Close are not
          *     queueable and answer 400: they would act unattended on a pull
@@ -5954,7 +5954,7 @@ export interface components {
             repoCount: number;
             /** @description The request budgets this forge reported on the last refresh, each named, so the page shows one entry per budget without knowing which forge has which. Omitted when none was reported. */
             rateLimits?: components["schemas"]["RateLimitBudget"][];
-            /** @description What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a pull request's `dependabot_rebase` and `dependabot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none. */
+            /** @description What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none. */
             blocks?: {
                 /**
                  * @description The same codes as `AllowedAction.blocked.code`. A client
@@ -6857,9 +6857,9 @@ export interface components {
             /**
              * @description What to run at the reset. `bot_rebase` asks whichever bot opened
              *     the pull request to rebase it, so the caller doesn't have to know
-             *     which one that is: the queued item carries that bot's own
-             *     `dependabot_rebase` or `renovate_rebase`. Merge, Close and the
-             *     rest answer 400.
+             *     which one that is. `dependabot_rebase` and `renovate_rebase` are
+             *     older names for it, still accepted; the queued item answers
+             *     `bot_rebase` for all three. Merge, Close and the rest answer 400.
              * @enum {string}
              */
             action: "update_branch" | "bot_rebase" | "dependabot_rebase" | "renovate_rebase";
@@ -6877,8 +6877,12 @@ export interface components {
         QueuedAction: {
             /** @description Opaque. What DELETE /api/v1/queued-actions/{id} takes. */
             id: string;
-            /** @enum {string} */
-            action: "update_branch" | "dependabot_rebase" | "renovate_rebase";
+            /**
+             * @description `bot_rebase` is the rebase of whichever bot opened the pull
+             *     request.
+             * @enum {string}
+             */
+            action: "update_branch" | "bot_rebase";
             forge: components["schemas"]["Forge"];
             /** @description "owner/repo". */
             fullName: string;
@@ -7059,6 +7063,11 @@ export interface components {
              *     A client should treat a value it doesn't know as an action it
              *     can't offer, not as an error. Declared with `x-extensible-enum`
              *     so adding a value is a minor SDK release.
+             *
+             *     The bot values don't name the bot. `bot_recreate` is offered only
+             *     on a Dependabot pull request, and always beside its `bot_rebase`
+             *     while Dependabot can take a command, so a client that has to say
+             *     which bot it is reads that entry.
              */
             action: string;
             /**
@@ -7071,7 +7080,7 @@ export interface components {
              *     `close` for an empty pull request; `merge` when Merge is offered
              *     and not blocked, unless the CI is failing (Merge is then only open
              *     because the failing checks aren't required, and `rerun_checks`
-             *     is primary instead); `update_branch`, or `renovate_rebase` or `dependabot_rebase`
+             *     is primary instead); `update_branch`, or `bot_rebase`
              *     for a bot pull request, when being behind the base branch is what
              *     holds Merge back. A bot pull request that is behind also has its
              *     rebase here whatever else holds Merge back (checks running or
@@ -7081,7 +7090,7 @@ export interface components {
              *     and the checks aren't running, Merge gives the approval as its
              *     reason. If the pull request is also behind (and not stacked, a
              *     draft or empty), `update_branch`, the bot rebases and
-             *     `dependabot_recreate` are listed blocked with the same code and
+             *     `bot_recreate` are listed blocked with the same code and
              *     message and a `next` of their own, so none is primary and a client
              *     draws each locked with the reason. `rerun_checks` when checks
              *     are failing and nothing above applies, unless the pull request
@@ -7098,8 +7107,8 @@ export interface components {
              *     `merge` entry at all: see `status`.
              *     A request that is already waiting is never listed blocked. While
              *     Renovate's rebase checkbox in the pull request description is
-             *     ticked, whether from this app or on the forge, `renovate_rebase`
-             *     is absent and `cancel_renovate_rebase` is listed instead. A
+             *     ticked, whether from this app or on the forge, `bot_rebase`
+             *     is absent and `cancel_bot_rebase` is listed instead. A
              *     Renovate rebase asked for through this app with no checkbox
              *     behind it, and a Dependabot rebase or recreate that is pending,
              *     list neither request nor cancel: Dependabot has no command to
@@ -7114,7 +7123,7 @@ export interface components {
                  *
                  *     Two codes say the forge itself would refuse the action, whatever
                  *     the pull request's state. `dependabot_unavailable` is on
-                 *     `dependabot_rebase` and `dependabot_recreate` when the forge's
+                 *     a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
                  *     credential can't send Dependabot commands (a GitHub App with no
                  *     personal access token saved), and `rerun_unsupported` is on
                  *     `rerun_checks` when the forge has no rerun route (a Forgejo
@@ -11343,7 +11352,7 @@ export interface operations {
              *     on the action in the second case, and that case answers with
              *     `code` `dependabot_unavailable`. A third case: the pull request is on the
              *     signed-in user's board and its `allowedActions` has no
-             *     `dependabot_rebase` or `dependabot_recreate` entry (it isn't a
+             *     `bot_recreate` entry (it isn't a
              *     Dependabot pull request on GitHub), so this server refuses with
              *     `not_mergeable` and never asks the forge. Nothing was posted.
              */
@@ -11451,7 +11460,7 @@ export interface operations {
             };
             /**
              * @description The pull request is on the signed-in user's board and its
-             *     `allowedActions` has no `renovate_rebase` entry (it isn't a
+             *     `allowedActions` has no `bot_rebase` entry for Renovate (it isn't a
              *     Renovate pull request), so this server refuses with
              *     `not_mergeable` and never asks the forge. Nothing was changed.
              *     Also `already_requested` when the body's rebase checkbox is
@@ -11559,7 +11568,7 @@ export interface operations {
             };
             /**
              * @description The pull request is on the signed-in user's board and its
-             *     `allowedActions` has no `cancel_renovate_rebase` entry, so this
+             *     `allowedActions` has no `cancel_bot_rebase` entry, so this
              *     server refuses with `not_mergeable` and never asks the forge.
              *     Nothing was changed.
              */
