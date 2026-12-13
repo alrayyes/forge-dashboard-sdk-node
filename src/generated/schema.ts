@@ -2185,6 +2185,12 @@ export interface paths {
          *     before this answers, and the stream says so. A read of the forge that
          *     began earlier doesn't bring it back.
          *
+         *     `reason` says why the issue closed, on a forge that records one:
+         *     `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+         *     this issue's forge does. Without it the forge is asked only to close,
+         *     and picks its own default. A `reason` sent for a forge that records
+         *     none is a 400 and nothing is closed.
+         *
          *     A refusal is an `ActionError` classified from the forge's own answer:
          *     `permission`, `rate_limited`, `forge_error`, or `unknown` with a
          *     plain-words `message`. An issue has no allowed-actions list and no
@@ -4551,6 +4557,20 @@ export interface components {
             /** @description Matching an Issue.number from GET /api/v1/dashboard. */
             number: number;
         };
+        /** @description Which issue to close, and why. */
+        IssueCloseRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo", matching an Issue.repo from GET /api/v1/dashboard. */
+            fullName: string;
+            /** @description Matching an Issue.number from GET /api/v1/dashboard. */
+            number: number;
+            /**
+             * @description Why the issue is closing. Optional, and only for an issue whose
+             *     details say `closeReasonSupported`.
+             * @enum {string}
+             */
+            reason?: "completed" | "not_planned";
+        };
         /** @description Which issue to comment on, and what to say. */
         IssueCommentRequest: {
             forge: components["schemas"]["Forge"];
@@ -5522,6 +5542,13 @@ export interface components {
              * @enum {string}
              */
             state: "open" | "closed";
+            /**
+             * @description Whether closing this issue can record a `reason` (`completed` or
+             *     `not_planned`, see `POST /api/v1/issues/close`). False when the
+             *     forge has no such thing, and always false when `kind` is
+             *     `pullRequest`.
+             */
+            closeReasonSupported: boolean;
             pullRequest?: components["schemas"]["IssuePullRequest"];
             description: components["schemas"]["DetailsBody"];
             /** @description The conversation, oldest first, at most the first 50. */
@@ -12254,7 +12281,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IssueActionRequest"];
+                "application/json": components["schemas"]["IssueCloseRequest"];
             };
         };
         responses: {
@@ -12265,7 +12292,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The request body wasn't valid JSON, `fullName` wasn't "owner/repo", no credentials are saved for that forge, or that forge's client doesn't support closing issues at all. */
+            /** @description The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `reason` wasn't a value listed or the forge records none, no credentials are saved for that forge, or that forge's client doesn't support closing issues at all. */
             400: {
                 headers: {
                     [name: string]: unknown;
