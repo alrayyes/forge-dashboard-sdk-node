@@ -7624,6 +7624,10 @@ export interface components {
         MainBranchCommit: {
             /** @description The commit id, shortened to seven characters. */
             sha: string;
+            /** @description The whole commit id. Absent when unknown. */
+            fullSha?: string;
+            /** @description The commit's page on its forge. Absent when unknown. */
+            url?: string;
             /** @description The first line of the commit message. */
             subject: string;
             /**
