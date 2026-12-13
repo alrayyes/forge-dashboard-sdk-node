@@ -3245,7 +3245,8 @@ export interface paths {
          *     `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
          *     `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
          *     names the forge, the event, the delivery id, the repository of a kept
-         *     delivery and the request id. The repository is left out when the delivery
+         *     delivery, its pull request when it has one, and the request id. The
+         *     repository and pull request are left out when the delivery
          *     is for a GitHub App installation the account doesn't have. It holds no
          *     payload, secret or signature. `method` and `status` say how the delivery
          *     was answered, refused or not: it has no `request` event of its own. A
@@ -3293,6 +3294,20 @@ export interface paths {
          *     merge-stack `job`. No error text is kept. A wait or failure that goes on
          *     is recorded once an hour, and one that comes back after clearing up at
          *     once.
+         *
+         *     A `request` event is one request the server answered, with the route
+         *     pattern as its `subject`, never the path or query. When somebody signed
+         *     in asked about a repository, `attrs.repo` names it, with `attrs.forge`
+         *     and, on a pull request or issue route, `attrs.number`. An MCP call's
+         *     arguments are never read into an event.
+         *
+         *     `repo` keeps the events whose `attrs.repo` is that repository: webhook
+         *     deliveries and hook failures, forge calls, requests, automations and
+         *     scheduled merges. It has to be the whole `owner/repo`; part of a name
+         *     matches nothing. ASCII case is ignored, as both forges ignore it in
+         *     names. A repository of the same name on both forges matches both, and
+         *     `attrs.forge` tells them apart. `number` narrows that to the events
+         *     naming one pull request or issue, so it leaves out those that name none.
          *
          *     A successful read of this route is not itself recorded.
          */
@@ -13834,6 +13849,10 @@ export interface operations {
                 type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "scheduled_merge" | "automation" | "system" | "degraded";
                 /** @description Repeatable. An event about any of them matches. */
                 subject?: string[];
+                /** @description Keep the events naming this repository, as `owner/repo`. */
+                repo?: string;
+                /** @description Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`. */
+                number?: number;
                 /** @description This severity or worse. */
                 minSeverity?: "info" | "warn" | "error";
                 since?: string;
