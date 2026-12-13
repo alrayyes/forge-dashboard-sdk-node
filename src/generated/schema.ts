@@ -6645,6 +6645,30 @@ export interface components {
              *     that case, so clients keep today's behaviour.
              */
             autoMergeAllowed?: boolean;
+            /**
+             * @description How this app's merge (`POST .../merge`) will merge the pull
+             *     request: the forge's own repository settings, read along with the
+             *     pull request. On GitHub it is the first allowed of merge commit,
+             *     squash and rebase, skipping a merge commit where the base branch
+             *     requires linear history and something else is allowed; on Forgejo
+             *     it is the repository's default merge style (`rebase-merge` and
+             *     `fast-forward-only` are Forgejo's only). Omitted when unknown, so
+             *     a client must not guess it. The merge reads the settings again, so
+             *     a change made since the last read shows in the merge before it
+             *     shows here.
+             * @enum {string}
+             */
+            mergeMethod?: "merge" | "squash" | "rebase" | "rebase-merge" | "fast-forward-only";
+            /**
+             * @description Whether the head branch is deleted when this app merges the pull
+             *     request without `deleteBranch`. On GitHub this is the repository's
+             *     "automatically delete head branches" setting, false for a fork's
+             *     branch, the default branch and a branch whose protection forbids
+             *     deletion. On Forgejo it is false: its API merge deletes a branch
+             *     only when asked, whatever the repository's default says. Omitted
+             *     when unknown, so a client must not guess it.
+             */
+            mergeDeletesBranch?: boolean;
             review?: components["schemas"]["ReviewState"];
             /**
              * @description The actions this pull request offers, worked out on the server
