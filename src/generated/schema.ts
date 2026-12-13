@@ -3261,6 +3261,20 @@ export interface paths {
          *     same failure, with the same `code` and `errorKind`, is recorded once an
          *     hour at most.
          *
+         *     A `forge_call` event with `token_refresh` as its `subject` is a failure
+         *     to renew the access token of a linked forge account, at `warn`. Its
+         *     `code` is the kind of failure (`signin_expired`, `unreachable`,
+         *     `rate_limited`, `unauthorized` or `unknown`). GitHub App installation
+         *     reads report that kind on the board; the Forgejo and linked-user GitHub
+         *     reads report `unreachable`. `attrs` names the `forge` and the `step`:
+         *     `refresh` (asking the forge for a new token) or `save` (storing the one
+         *     it gave). When known it also holds `oauthError`, the forge's OAuth error
+         *     code, `fault` for a request that got no response, and `signInDead`
+         *     (`true`) when the refresh token was refused and the link now needs a new
+         *     sign-in. `status` is the token endpoint's. No token, secret or reply
+         *     text is kept. The same failure is recorded once every five minutes at
+         *     most.
+         *
          *     An `automation` event is what was decided about an automation, by the
          *     server or when you armed, cancelled or queued something, short of a
          *     write to a forge (those are `forge_call` events). Its `subject` is
@@ -3347,7 +3361,7 @@ export interface components {
          * @description What a `forge_call` event's `subject` can be.
          * @enum {string}
          */
-        ForgeCallSubject: "merge" | "close" | "reopen" | "update_branch" | "auto_merge" | "cancel_auto_merge" | "dependabot" | "renovate_rebase" | "cancel_renovate_rebase" | "rerun_checks" | "cancel_run" | "rerun_branch_checks" | "retarget" | "image" | "refresh";
+        ForgeCallSubject: "merge" | "close" | "reopen" | "update_branch" | "auto_merge" | "cancel_auto_merge" | "dependabot" | "renovate_rebase" | "cancel_renovate_rebase" | "rerun_checks" | "cancel_run" | "rerun_branch_checks" | "retarget" | "image" | "refresh" | "token_refresh";
         /** @description One thing the server did. A field with nothing to say is left out. */
         ServerEvent: {
             /** Format: int64 */
