@@ -3219,6 +3219,22 @@ export interface paths {
          *     limited time and number, so `cut` is true when the answer is not all
          *     of what was asked for, and `earliest` is the oldest event still kept.
          *
+         *     A `system` event has `server` as its `subject`, and `attrs.version` is
+         *     the build. Its `code` is `starting`, then `stopped` or `failed` when the
+         *     server's run ends, with how long it ran as `durationMs`. A process that
+         *     is killed records no end, so two `starting` events in a row mean that.
+         *
+         *     A `degraded` event is a part of a dashboard answer the server went
+         *     without, and the answer itself still succeeded. Its `subject` is
+         *     `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
+         *     `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
+         *     `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
+         *     `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+         *     `invalid` (a saved pattern that no longer compiles). The error's own
+         *     text is left out. Each `subject` and `code` is recorded once every five
+         *     minutes at most, and the next one says how many it left out in
+         *     `attrs.suppressed`.
+         *
          *     A `webhook` event with `delivery` as its `subject` is one delivery a
          *     forge sent, and its `code` says what became of it: `accepted`,
          *     `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
@@ -3342,10 +3358,10 @@ export interface components {
              */
             at: string;
             /** @enum {string} */
-            type: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "automation";
+            type: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "automation" | "system" | "degraded";
             /** @enum {string} */
             severity: "info" | "warn" | "error";
-            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. */
+            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. */
             subject?: string;
             method?: string;
             status?: number;
@@ -13781,7 +13797,7 @@ export interface operations {
     listServerEvents: {
         parameters: {
             query?: {
-                type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "automation";
+                type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "automation" | "system" | "degraded";
                 /** @description Repeatable. An event about any of them matches. */
                 subject?: string[];
                 /** @description This severity or worse. */
