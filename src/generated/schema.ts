@@ -1679,8 +1679,12 @@ export interface paths {
          *     A repeat call replaces the earlier choice (hide until restored, then
          *     hide for 7 days, ends with the 7 days). The server forgets the record
          *     once the pull request is no longer open, so the list never grows
-         *     without end. The pull request need not be on the board yet: hiding
-         *     one the user can't see is still a 204.
+         *     without end. A Dependabot or Renovate pull request (`kind`
+         *     `dependency`) can't be hidden: the request is a 409, and a hide kept
+         *     from before is ignored, so the pull request is listed and not counted
+         *     in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+         *     one the server doesn't hold is still a 204, and the record is deleted
+         *     on the next refresh if it turns out to be a dependency pull request.
          *
          *     A hidden pull request is left out of the periodic refresh's reads of
          *     reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -10995,6 +10999,19 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description The pull request is a Dependabot or Renovate one (`kind` is
+             *     `dependency`). Those are declined by closing them, as both bots
+             *     expect, so they can't be hidden. Nothing is stored for them.
+             */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
