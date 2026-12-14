@@ -3222,6 +3222,23 @@ export interface paths {
          *     and, on a pull request or issue route, `attrs.number`. An MCP call's
          *     arguments are never read into an event.
          *
+         *     An `auth` event is one step of signing in or setting the server up, with
+         *     the step as its `subject`: `register`, `sign_in`, `sign_out`,
+         *     `forge_sign_in_begin`, `forge_sign_in`, `sign_in_guard`, `passkey_add`,
+         *     `passkey_remove`, `token_create`, `token_revoke`, `connect`,
+         *     `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
+         *     is `done`, `refused`, `rate_limited`, `error`, `requested`,
+         *     `list_failed`, `client_failed` or a failed sign-in or setup's
+         *     `SetupErrorCode`, such as `apply_failed`. `attrs` names the provider and, where the step
+         *     answered a request, its `request_id`, which can be the caller's own
+         *     `X-Request-Id`. `actor` is the account or `anonymous`, and absent when
+         *     no one took the step. It holds no code, state, token, credential id or
+         *     address. An event for a 5xx answer has `severity` `error`, any other
+         *     failure `warn`. Anything but `done` is recorded once every five minutes for
+         *     each step, provider and code, and the next one says how many it left
+         *     out in `attrs.suppressed`. An anonymous request with an `auth` event
+         *     has no `request` event of its own.
+         *
          *     `repo` keeps the events whose `attrs.repo` is that repository: webhook
          *     deliveries and hook failures, forge calls, requests, automations and
          *     scheduled merges. It has to be the whole `owner/repo`; part of a name
@@ -3313,10 +3330,10 @@ export interface components {
              */
             at: string;
             /** @enum {string} */
-            type: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "scheduled_merge" | "automation" | "system" | "degraded";
+            type: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "scheduled_merge" | "automation" | "system" | "degraded" | "auth";
             /** @enum {string} */
             severity: "info" | "warn" | "error";
-            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge` event is about `scheduled_merge`: its `code` is `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer open) or `not_merged`, a `warn` recorded once per head when checks passed and the forge still hasn't merged after a few minutes. A merge that only a refresh saw is recorded `left`, since the list of open pull requests doesn't say how one ended. `attrs` name the forge, repo, number, head, mergeStatus and ci. */
+            /** @description What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge` event is about `scheduled_merge`: its `code` is `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer open) or `not_merged`, a `warn` recorded once per head when checks passed and the forge still hasn't merged after a few minutes. A merge that only a refresh saw is recorded `left`, since the list of open pull requests doesn't say how one ended. `attrs` name the forge, repo, number, head, mergeStatus and ci. An `auth` event is about the step of signing in or setup, such as `sign_in`. */
             subject?: string;
             method?: string;
             status?: number;
@@ -13505,7 +13522,7 @@ export interface operations {
     listServerEvents: {
         parameters: {
             query?: {
-                type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "scheduled_merge" | "automation" | "system" | "degraded";
+                type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "scheduled_merge" | "automation" | "system" | "degraded" | "auth";
                 /** @description Repeatable. An event about any of them matches. */
                 subject?: string[];
                 /** @description Keep the events naming this repository, as `owner/repo`. */
