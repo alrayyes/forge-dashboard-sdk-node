@@ -6163,6 +6163,16 @@ export interface components {
         PullRequestMilestone: {
             number: number;
             title: string;
+            /**
+             * @description Open issues in the milestone, pull requests left out, as on
+             *     Milestone. Absent while the count isn't known.
+             */
+            openCount?: number;
+            /**
+             * @description Closed issues in the milestone, pull requests left out. Absent
+             *     while the count isn't known.
+             */
+            closedCount?: number;
         };
         PullRequest: {
             milestone?: components["schemas"]["PullRequestMilestone"];
