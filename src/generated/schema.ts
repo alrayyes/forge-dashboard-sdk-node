@@ -7297,6 +7297,14 @@ export interface components {
                 /** @description What unlocks it, when something does. */
                 next?: string;
                 /**
+                 * @description Set on Merge's block only. A stable name for why, finer than
+                 *     `code`, which `blocked_by_protection` shares between several
+                 *     reasons. A client picks its help link from this, never from
+                 *     `message`. The server may learn more, so a client ignores a
+                 *     value it doesn't know. Declared with `x-extensible-enum`.
+                 */
+                reason?: string;
+                /**
                  * Format: date-time
                  * @description Only with `forge_unreachable`: when the rows on show were
                  *     read. While the forge can't be asked every action is listed
@@ -7327,6 +7335,8 @@ export interface components {
             since?: string;
             /** @description What unlocks it or what to do about it, when there is something. */
             next?: string;
+            /** @description The same values as `AllowedAction.blocked.reason`. */
+            reason?: string;
             /**
              * @description The `allowedActions[].action` that clears this status, set only
              *     when `code` is `behind`: `update_branch`, or the bot's own rebase
