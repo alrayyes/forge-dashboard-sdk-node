@@ -3298,6 +3298,16 @@ export interface paths {
          *     `attrs.forge` tells them apart. `number` narrows that to the events
          *     naming one pull request or issue, so it leaves out those that name none.
          *
+         *     `attrs.initiator` says who caused a forge write or an automation
+         *     decision: `user` (somebody did it in the dashboard or over MCP),
+         *     `auto_merge`, `auto_update_branch`, `queued_action` or `merge_stack`
+         *     (the server did it for that automation). Events with none, such as a
+         *     refresh, a token renewal or an image fetch, carry no `attrs.initiator`.
+         *     `initiator` keeps the events caused by any of the values it is given;
+         *     `none` matches the events with no `attrs.initiator`. A `request` event
+         *     never records one, so `initiator` with `type=request` is refused with a
+         *     400 rather than answered with an empty page.
+         *
          *     A successful read of this route is not itself recorded.
          */
         get: operations["listServerEvents"];
@@ -13677,6 +13687,8 @@ export interface operations {
                 repo?: string;
                 /** @description Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`. */
                 number?: number;
+                /** @description Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`. */
+                initiator?: ("user" | "auto_merge" | "auto_update_branch" | "queued_action" | "merge_stack" | "none")[];
                 /** @description This severity or worse. */
                 minSeverity?: "info" | "warn" | "error";
                 since?: string;
