@@ -2236,6 +2236,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/references/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read what the dashboard already knows of the state of many issues and pull requests
+         * @description Answers for each `{forge, repo, number}` asked whether the dashboard
+         *     already knows the item is `open`, `closed` or `merged`, or does not
+         *     (`unknown`). A page that lists many numbers, such as the release history
+         *     or the branches overview, asks once for the lot and strikes through
+         *     the ones that are done.
+         *
+         *     The answer comes only from what the server holds: the open items of
+         *     the last poll, the issues closed in the last 90 days, and a read of the
+         *     item the server kept that its webhooks still vouch for (see
+         *     `GET /api/v1/issues/details`). It never reads a forge, so a long list
+         *     costs no forge request, and an item it holds nothing about is
+         *     `unknown`. A reader draws `unknown` as an open item and never as a
+         *     closed one.
+         *
+         *     `merged` is only ever a pull request. A pull request closed without
+         *     merging is `closed`. The answer lists the items in the order asked,
+         *     one entry for each, and `unknown` for a repository the dashboard does
+         *     not follow, so a request can't be used to probe one.
+         */
+        post: operations["getReferenceStates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues": {
         parameters: {
             query?: never;
@@ -5915,6 +5952,30 @@ export interface components {
              * @enum {string}
              */
             closeReason: "completed" | "not_planned" | "unknown";
+        };
+        ReferenceStatesRequest: {
+            items: components["schemas"]["ReferenceRef"][];
+        };
+        ReferenceRef: {
+            forge: components["schemas"]["Forge"];
+            /** @description The repository as "owner/name". */
+            repo: string;
+            number: number;
+        };
+        ReferenceStates: {
+            /** @description One entry for each item asked, in the order asked. */
+            items: components["schemas"]["ReferenceState"][];
+        };
+        ReferenceState: {
+            forge: components["schemas"]["Forge"];
+            repo: string;
+            number: number;
+            /**
+             * @description `unknown` is an item the server holds nothing current about. It is
+             *     not a state of the item, and a reader draws it as open.
+             * @enum {string}
+             */
+            state: "open" | "closed" | "merged" | "unknown";
         };
         Label: {
             /** @example kind/bug */
@@ -12323,6 +12384,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosedIssues"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getReferenceStates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceStatesRequest"];
+            };
+        };
+        responses: {
+            /** @description One state for each item asked, in the order asked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceStates"];
+                };
+            };
+            /** @description The body is not valid, or asks for more than 200 items. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description No valid session cookie or token was presented. */
