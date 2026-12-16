@@ -3319,6 +3319,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/server-events/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each filter of the server events would keep
+         * @description For each filter of the events list, the choices that still match what
+         *     the other filters have chosen, each with how many events it keeps. A
+         *     filter's own choice is left out of its count, so the person can still
+         *     switch within it. The counts run over every event the server still
+         *     keeps, not over a page. `type` always applies, so it names the tab.
+         *
+         *     Takes the same parameters as `listServerEvents` and answers a refusal
+         *     the same way. It ignores `limit`, `before` and `number`.
+         *
+         *     `severity` counts each level exactly; a caller who wants "warnings and
+         *     errors" adds `warn` and `error`. `subject` counts each event subject,
+         *     and `repo` each repository named by an event, uncapped. `initiator`
+         *     counts `none` for an event with no `attrs.initiator`. `window` counts
+         *     the events in the last hour, day and week, whatever `since` and
+         *     `until` say. A value the request chooses that the other filters rule
+         *     out is listed with a count of 0, so a choice is never dropped silently.
+         *     Every list is most events first, then by value, and a value with
+         *     nothing to count is left out unless it was chosen.
+         *
+         *     Each of the five lists is its own query over the retention window, and
+         *     none stops early as the list's `limit` does. Repository and initiator
+         *     have no index, so those two scan the window. Ask once per change of a
+         *     filter, not on every keystroke.
+         */
+        get: operations["getServerEventFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/github/{webhookToken}": {
         parameters: {
             query?: never;
@@ -3416,6 +3458,17 @@ export interface components {
             /** @description Absent on the last page. */
             nextBefore?: string;
         };
+        ServerEventFacets: {
+            severity: components["schemas"]["FacetCounts"];
+            subject: components["schemas"]["FacetCounts"];
+            initiator: components["schemas"]["FacetCounts"];
+            repo: components["schemas"]["FacetCounts"];
+            window: components["schemas"]["FacetCounts"];
+        };
+        FacetCounts: {
+            value: string;
+            count: number;
+        }[];
         Health: {
             /** @constant */
             status: "ok";
@@ -8292,6 +8345,17 @@ export interface components {
          *     scheduled refresh running by polling.
          */
         HeaderBackgroundRead: string;
+        ServerEventType: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "scheduled_merge" | "automation" | "system" | "degraded" | "auth";
+        /** @description Repeatable. An event about any of them matches. */
+        ServerEventSubject: string[];
+        /** @description Keep the events naming this repository, as `owner/repo`. */
+        ServerEventRepo: string;
+        /** @description Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`. */
+        ServerEventInitiator: ("user" | "auto_merge" | "auto_update_branch" | "queued_action" | "merge_stack" | "none")[];
+        /** @description This severity or worse. */
+        ServerEventMinSeverity: "info" | "warn" | "error";
+        ServerEventSince: string;
+        ServerEventUntil: string;
         PathWebhookToken: string;
         PathTokenID: string;
         /**
@@ -13680,19 +13744,19 @@ export interface operations {
     listServerEvents: {
         parameters: {
             query?: {
-                type?: "request" | "stream" | "forge_call" | "mcp_call" | "webhook" | "scheduled_merge" | "automation" | "system" | "degraded" | "auth";
+                type?: components["parameters"]["ServerEventType"];
                 /** @description Repeatable. An event about any of them matches. */
-                subject?: string[];
+                subject?: components["parameters"]["ServerEventSubject"];
                 /** @description Keep the events naming this repository, as `owner/repo`. */
-                repo?: string;
+                repo?: components["parameters"]["ServerEventRepo"];
                 /** @description Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`. */
                 number?: number;
                 /** @description Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`. */
-                initiator?: ("user" | "auto_merge" | "auto_update_branch" | "queued_action" | "merge_stack" | "none")[];
+                initiator?: components["parameters"]["ServerEventInitiator"];
                 /** @description This severity or worse. */
-                minSeverity?: "info" | "warn" | "error";
-                since?: string;
-                until?: string;
+                minSeverity?: components["parameters"]["ServerEventMinSeverity"];
+                since?: components["parameters"]["ServerEventSince"];
+                until?: components["parameters"]["ServerEventUntil"];
                 /** @description How many events a page holds. More than the server's cap is cut to it. */
                 limit?: number;
                 /** @description The `nextBefore` of an earlier page. Opaque. */
@@ -13711,6 +13775,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServerEventPage"];
+                };
+            };
+            /** @description A parameter isn't valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getServerEventFacets: {
+        parameters: {
+            query?: {
+                type?: components["parameters"]["ServerEventType"];
+                /** @description Repeatable. An event about any of them matches. */
+                subject?: components["parameters"]["ServerEventSubject"];
+                /** @description Keep the events naming this repository, as `owner/repo`. */
+                repo?: components["parameters"]["ServerEventRepo"];
+                /** @description Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`. */
+                initiator?: components["parameters"]["ServerEventInitiator"];
+                /** @description This severity or worse. */
+                minSeverity?: components["parameters"]["ServerEventMinSeverity"];
+                since?: components["parameters"]["ServerEventSince"];
+                until?: components["parameters"]["ServerEventUntil"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices of each filter, with their counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerEventFacets"];
                 };
             };
             /** @description A parameter isn't valid. */
