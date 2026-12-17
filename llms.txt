@@ -6,7 +6,8 @@
 > `{ data, error, response }`, with automatic retry on 429/5xx.
 
 Requires Node.js 20+ or Bun 1.1+, a running forge-dashboard instance, and a
-personal API token for every endpoint except the sign-in methods list.
+personal API token for most endpoints (the sign-in start, sign-in methods
+and server status need none).
 
 ## Docs
 
