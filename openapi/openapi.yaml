@@ -3,7 +3,6 @@
 # reviewed as the design, and internal/api is written against it, not the
 # other way round.
 openapi: 3.1.0
-
 info:
   title: forge-dashboard
   summary: A single-page view of open PRs, issues and CI status across GitHub and Forgejo.
@@ -51,7 +50,6 @@ info:
   license:
     name: AGPL-3.0
     identifier: AGPL-3.0-only
-
 servers:
   # The host only, with /api/v1 in each path: /healthz, /readyz, /api/version
   # and the webhook routes are not versioned and share this URL.
@@ -70,9 +68,7 @@ servers:
       host:
         default: localhost:8080
         description: The default listen address. Set ADDR to change it.
-
 security: []
-
 tags:
   - name: health
     description: Liveness, for whatever supervises the process.
@@ -94,14 +90,6 @@ tags:
       description below means neither credential was.
   - name: settings
     description: The signed-in user's own GitHub/Forgejo credentials.
-  - name: webhooks
-    description: |
-      Where GitHub/Forgejo push repository events, for an immediate refresh
-      instead of waiting on the next poll. The two delivery
-      endpoints aren't session-authenticated like everything else here —
-      the path's token is the instance's webhook token, and the request's HMAC
-      signature (computed with its webhook secret) is what proves
-      it actually came from their forge.
   - name: pull-requests
     description: |
       Actions against a pull request already listed on the dashboard,
@@ -120,35 +108,7 @@ tags:
       Safe actions (Update branch, Dependabot and Renovate rebase) queued to
       run when a rate-limited forge resets. Stored on the
       server, so they survive a reload and a restart.
-  - name: tokens
-    description: |
-      Personal API tokens — a Bearer credential a script can use instead
-      of a browser's passkey session cookie. See the `auth` tag's own
-      description for how a token authenticates once generated here.
-
 paths:
-  /api/v1/auth/registration-status:
-    get:
-      operationId: getRegistrationStatus
-      x-sdk-excluded: "Pre-login page state; a token already means a signed-in caller."
-      x-mcp-excluded: "Pre-login: reports whether self-registration is open. An MCP client already has a token."
-      summary: Whether self-registration is open
-      description: |
-        Unauthenticated — a visitor deciding whether to show the login
-        page's own "Register a new passkey instead" button has no session
-        yet by definition. `open` is true only on a fresh instance with
-        zero registered users; once any account holds a passkey,
-        registration is closed for good. More passkeys for that account are
-        added from Settings.
-      tags: [auth]
-      responses:
-        "200":
-          description: The current registration status.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RegistrationStatus"
-
   /api/v1/auth/methods:
     get:
       operationId: getAuthMethods
@@ -187,111 +147,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
-  /api/v1/auth/register/begin:
-    post:
-      operationId: beginRegistration
-      x-sdk-excluded: "A WebAuthn ceremony that needs a browser authenticator."
-      x-mcp-excluded: "A WebAuthn ceremony that needs a browser authenticator; a token cannot take part."
-      summary: Start a passkey registration ceremony
-      description: |
-        An instance has one user. The first registration on a fresh
-        instance (see GET /api/v1/auth/registration-status) creates that
-        user and the server names it, so the request carries no body. The
-        options require a resident key, so the passkey can be found at
-        sign-in without being named. Once any account holds a passkey, this
-        answers 403.
-      tags: [auth]
-      responses:
-        "200":
-          description: |
-            WebAuthn credential creation options, passed straight to the
-            browser's `navigator.credentials.create()`.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WebAuthnCeremonyOptions"
-        "403":
-          description: |
-            Registration is closed: an account already holds a passkey.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "429":
-          $ref: "#/components/responses/AuthRateLimited"
-
-  /api/v1/auth/register/finish:
-    post:
-      operationId: finishRegistration
-      x-sdk-excluded: "The second half of the WebAuthn registration ceremony."
-      x-mcp-excluded: "The second half of the WebAuthn registration ceremony."
-      summary: Complete a passkey registration ceremony
-      tags: [auth]
-      requestBody:
-        required: true
-        description: |
-          The raw response from `navigator.credentials.create()`, exactly as
-          the browser produced it — forwarded to the server untouched.
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WebAuthnCeremonyOptions"
-      responses:
-        "200":
-          description: Registration succeeded; a session cookie is now set.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SessionUser"
-        "400":
-          description: The ceremony failed verification, or had already expired.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: |
-            Registration is closed: another registration on this empty
-            instance finished first and holds the instance's only passkey.
-            The pending account of this ceremony is removed.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "429":
-          $ref: "#/components/responses/AuthRateLimited"
-
-  /api/v1/auth/login/begin:
-    post:
-      operationId: beginLogin
-      x-sdk-excluded: "A WebAuthn ceremony that needs a browser authenticator."
-      x-mcp-excluded: "A WebAuthn ceremony that needs a browser authenticator."
-      summary: Start a passkey login ceremony
-      description: |
-        An instance has one user, so there is nothing to name and the request
-        carries no body. The options name no passkey and no user, so the
-        browser offers whichever discoverable passkey it holds for the site
-        and nothing about the account is revealed to a visitor.
-      tags: [auth]
-      responses:
-        "200":
-          description: |
-            WebAuthn credential request options, passed straight to the
-            browser's `navigator.credentials.get()`.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WebAuthnCeremonyOptions"
-        "404":
-          description: Nobody has registered a passkey on this instance yet.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "429":
-          $ref: "#/components/responses/AuthRateLimited"
-
   /api/v1/auth/oauth/{forge}/begin:
     post:
       operationId: beginAuthOAuth
@@ -385,50 +240,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
-  /api/v1/auth/login/finish:
-    post:
-      operationId: finishLogin
-      x-sdk-excluded: "The second half of the WebAuthn login ceremony."
-      x-mcp-excluded: "The second half of the WebAuthn login ceremony."
-      summary: Complete a passkey login ceremony
-      tags: [auth]
-      requestBody:
-        required: true
-        description: |
-          The raw response from `navigator.credentials.get()`, exactly as
-          the browser produced it — forwarded to the server untouched.
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WebAuthnCeremonyOptions"
-      responses:
-        "200":
-          description: Login succeeded; a session cookie is now set.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SessionUser"
-        "400":
-          description: The ceremony failed verification, or had already expired.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "429":
-          $ref: "#/components/responses/AuthRateLimited"
-
-  /api/v1/auth/logout:
-    post:
-      operationId: logout
-      x-sdk-excluded: "Ends a browser session; a token is not that session."
-      x-mcp-excluded: "Ends a browser session; an MCP client's token is not that session."
-      summary: End the current session
-      tags: [auth]
-      responses:
-        "204":
-          description: Logged out; the session cookie is now cleared.
-
   /api/v1/auth/session:
     get:
       operationId: getSession
@@ -448,217 +259,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
-  /api/v1/auth/credentials:
-    get:
-      operationId: listCredentials
-      x-sdk-excluded: "Passkey management for a browser session."
-      summary: List the signed-in user's own passkeys
-      description: |
-        Every passkey on the account, oldest first — not just the
-        one used to establish the current session.
-      tags: [auth]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Every registered passkey.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Credential"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/auth/credentials/begin:
-    post:
-      operationId: beginAddCredential
-      x-sdk-excluded: "A WebAuthn ceremony that needs a browser authenticator."
-      x-mcp-excluded: "A WebAuthn ceremony that needs a browser authenticator."
-      summary: Start a ceremony to add another passkey to the signed-in account
-      description: |
-        The authenticated counterpart to POST /api/v1/auth/register/begin —
-        that one only ever works for a brand-new, credential-less
-        account; this is how an already-registered user adds a second
-        (or third...) passkey, e.g. a laptop and a security key. Like the
-        first registration it requires a resident key.
-      tags: [auth]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: |
-            WebAuthn credential creation options, passed straight to the
-            browser's `navigator.credentials.create()`. `excludeCredentials`
-            already lists every passkey the account has, so re-registering
-            the same authenticator is refused by the browser itself.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WebAuthnCeremonyOptions"
-        "403":
-          description: |
-            The session began with a forge sign-in, which can't add a passkey. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/auth/credentials/finish:
-    post:
-      operationId: finishAddCredential
-      x-sdk-excluded: "The second half of adding a passkey."
-      x-mcp-excluded: "The second half of adding a passkey."
-      summary: Complete an add-credential ceremony
-      tags: [auth]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: label
-          in: query
-          required: true
-          description: |
-            A name the user recognizes, e.g. "MacBook" or "YubiKey",
-            prompted for at registration time, never derived
-            from the authenticator itself. Trimmed first, then must be 1 to
-            64 characters, the same rule as renaming a passkey.
-          schema:
-            type: string
-      requestBody:
-        required: true
-        description: |
-          The raw response from `navigator.credentials.create()`, exactly as
-          the browser produced it — forwarded to the server untouched.
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WebAuthnCeremonyOptions"
-      responses:
-        "201":
-          description: The new passkey is now registered.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Credential"
-        "400":
-          description: |
-            `label` was blank or over 64 characters once trimmed (the error
-            names `label` as its `field`), or the ceremony failed verification,
-            or had already expired.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: |
-            The session began with a forge sign-in, which can't add a passkey. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/auth/credentials/{id}:
-    patch:
-      operationId: renameCredential
-      x-sdk-excluded: "Passkey management for a browser session."
-      summary: Rename one of the signed-in user's own passkeys
-      description: |
-        Changes the name a passkey is listed under, so several can be told
-        apart (a password manager and a security key, say). The name is
-        trimmed first, then must be 1 to 64 characters. It is a plain label:
-        clients show it as text, never as markup. Only the name changes;
-        which passkeys can sign in does not.
-      tags: [auth]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RenameCredentialRequest"
-      responses:
-        "200":
-          description: The passkey, under its new name.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Credential"
-        "400":
-          description: |
-            The request body wasn't valid JSON, or `label` was blank or over
-            64 characters once trimmed (the error names `label` as its `field`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: No passkey with this id belongs to the signed-in user.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-    delete:
-      operationId: deleteCredential
-      x-sdk-excluded: "Passkey management for a browser session."
-      summary: Remove one of the signed-in user's own passkeys
-      description: |
-        Refused on the account's last remaining passkey — this
-        app is WebAuthn-only with no password fallback, so deleting it
-        would lock the account out entirely.
-      tags: [auth]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: Removed.
-        "400":
-          description: This is the account's last remaining passkey.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
   /api/v1/settings:
     get:
       operationId: getSettings
@@ -765,7 +365,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/settings/summary:
     get:
       operationId: getSettingsSummary
@@ -845,360 +444,6 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The choice couldn't be saved, or was saved but the board couldn't be rebuilt.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/settings/theme:
-    get:
-      operationId: getTheme
-      x-sdk-excluded: "Draws the page: the browser's colour theme."
-      summary: The signed-in user's own saved theme preference
-      description: |
-        A lightweight, side-effect-free read of one field — theme — for
-        every page to check on load. Deliberately not
-        GET /api/v1/settings itself: that handler also provisions webhook
-        credentials on first call (EnsureWebhookCredentials), which
-        every page loading shouldn't trigger for a user who's never
-        opened Settings at all.
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: The current value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ThemeResponse"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
-      operationId: setTheme
-      x-sdk-excluded: "Draws the page: the browser's colour theme."
-      summary: Save the signed-in user's own theme preference
-      description: |
-        A dedicated, instant save — deliberately not routed
-        through the main PUT /api/v1/settings, whose every other field is
-        a plain replace rather than a per-field merge: a request
-        carrying only theme through that handler would blank every
-        other saved setting. Picking a theme applies immediately, the
-        same "set once and forget" convention the ticket's own research
-        cites, rather than waiting on the rest of the settings form's
-        own Save button.
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ThemeRequest"
-      responses:
-        "200":
-          description: The saved value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ThemeResponse"
-        "400":
-          description: theme wasn't "", "light", or "dark".
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/settings/timezone:
-    get:
-      operationId: getTimezone
-      x-sdk-excluded: "Draws the page: the browser's time zone."
-      summary: The signed-in user's own saved time zone
-      description: |
-        A lightweight, side-effect-free read of one field, for every page to
-        check on load so it can show times in the user's zone. Deliberately
-        not GET /api/v1/settings, for the reason GET /api/v1/settings/theme isn't.
-        Empty means "use the browser's own zone".
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: The current value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TimezoneResponse"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
-      operationId: setTimezone
-      x-sdk-excluded: "Draws the page: the browser's time zone."
-      summary: Save the signed-in user's own time zone
-      description: |
-        A dedicated, instant save, not routed through PUT /api/v1/settings,
-        which doesn't take the time zone. Exists for browsers that report
-        UTC to every page, such as Firefox with fingerprint resistance.
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TimezoneRequest"
-      responses:
-        "200":
-          description: The saved value.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TimezoneResponse"
-        "400":
-          description: timezone wasn't empty or an IANA zone name.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/connections/forgejo:
-    post:
-      operationId: startForgejoConnection
-      x-sdk-excluded: "A browser redirect flow to the forge."
-      x-mcp-excluded: "A browser consent flow: the owner approves on the forge, which an MCP token cannot do."
-      summary: Start linking a Forgejo account with OAuth
-      description: |
-        Begins the authorization code flow with PKCE (RFC 9700) against the
-        given Forgejo instance and returns the instance's consent page URL.
-        The browser goes there; Forgejo sends it back to
-        `GET /api/v1/connections/forgejo/callback`. With an account already
-        connected, this signs in over that link, with no disconnect first. The
-        existing link stays as it is until the callback has stored the new one,
-        so an attempt that is denied, abandoned or fails changes nothing here.
-        Forgejo is another matter: by default it retires a client's refresh
-        token when it issues that client a new one, so an attempt that fails
-        after the consent was approved can leave the old link working only
-        until its access token expires. Sign in again then.
-        An attempt may name another instance, and the link moves there when it
-        finishes, deleting the Forgejo choices made per repository (armed
-        auto-merges and queued actions included). Saving another `forgejoUrl`
-        does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
-        while an account is connected. Replaces pasting a Forgejo token. The
-        owner creates a public OAuth client on their own instance
-        and names its Client ID in `clientId`: no secret, PKCE only, scopes
-        asked for explicitly (`SetupForgejo.scopes`). A server that has
-        `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
-        that client when `clientId` is omitted; see
-        `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
-        made with a `clientId` and `instanceUrl` is that link's instance,
-        omitting `clientId` reuses the stored one. It is never reused for
-        another instance. `returnTo` says which page the callback sends the
-        browser back to (`SignInReturnTo`).
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/StartForgejoConnectionRequest"
-      responses:
-        "200":
-          description: Where to send the browser.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ConnectionAuthorizeResponse"
-        "400":
-          description: The instance URL isn't a valid http(s) URL, `returnTo` isn't one of `SignInReturnTo`, or there is no `clientId`, no stored one for this instance and no server-configured client.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    delete:
-      operationId: disconnectForgejo
-      x-sdk-excluded: "Browser settings screen action."
-      x-mcp-excluded: "Unlinking an account is the owner's own action in the browser."
-      summary: Unlink the Forgejo account
-      description: |
-        Removes everything saved for Forgejo: the token pair, the client ID, a
-        pasted token, the account name and the instance address. There is no
-        fallback, and it works with or without a sign-in. The dashboard stops
-        reading Forgejo at once, and a pending sign-in can no longer finish.
-        GitHub, the webhook token and secret, and the choices made per
-        repository stay. The Forgejo ones are deleted if a different instance is
-        saved later. Forgejo has no token revocation endpoint, so the grant
-        stays at the instance until it is removed under Settings, Applications,
-        Authorized OAuth2 Applications. Webhooks registered there stay too.
-        Passkey sign-in is unaffected.
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "204":
-          description: Disconnected, or there was nothing to disconnect.
-        "403":
-          description: |
-            The session began with a forge sign-in, which can't disconnect a forge. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /api/v1/connections/forgejo/callback:
-    get:
-      operationId: finishForgejoConnection
-      x-sdk-excluded: "The forge's redirect back into the browser."
-      x-mcp-excluded: "The forge's redirect back to the browser, never called by a client."
-      summary: Forgejo's redirect back after consent
-      description: |
-        Checks `state` (single use, ten minutes), exchanges `code` with the
-        PKCE verifier, stores the token pair encrypted, and redirects the
-        browser to the page the sign-in was started from. A new link replaces
-        any earlier one, together with its client ID and the saved instance and
-        account name, in one write. Anything that goes wrong stores nothing and
-        redirects there with an error code: the person is in a browser tab, and
-        a JSON body would be a dead end. The forge's own error text is never
-        echoed.
-
-        Where the browser goes was fixed when the sign-in started
-        (`returnTo`), held by the server with `state`; nothing in this request
-        can change it. A sign-in started for `setup` goes to `/setup`, or
-        `/setup?error=<code>`. One started for `settings` goes to
-        `/settings.html#connections`, or
-        `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
-        `SetupErrorCode`. Every answer uses up the `state`, a denied consent
-        included. When `state` is missing, unknown, used or older than ten
-        minutes (or the server restarted, or the forge was disconnected,
-        since), the browser goes to `/setup?error=<code>`, wherever the sign-in
-        was started. A disconnect that lands while the code is being exchanged
-        wins too: nothing is stored, and the browser goes to the page the
-        sign-in was started from with `invalid_state`.
-
-        The same address finishes a sign-in to the dashboard begun with
-        `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
-        no session. It checks the browser holds the `__Host-fd_login` cookie of
-        that attempt, exchanges the code, and reads the account. It saves
-        nothing and revokes nothing. If the account's id, on Forgejo with its
-        instance, is the one linked and opted in, it starts a session
-        and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
-        chosen at begin, else `/`. Anything else redirects to `/login.html` with
-        `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
-        `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `forge_unreachable`, `rate_limited` or
-        `internal`. `forge_unreachable` means the forge didn't answer, or
-        answered with a server error. When the account is the linked one but
-        the forge has rejected the link stored for it (a revoked or expired
-        token), the session still starts, and the redirect goes to
-        `/settings.html?error=needs_reconnect&forge=<forge>#connections`
-        instead of `next`, so Settings can say to sign in again. A sign-in's
-        callback counts against the address's sign-in allowance
-        (`AuthRateLimited`); past it the attempt is dropped and the redirect
-        says `rate_limited`, not 429. A connection's callback isn't counted.
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - { name: code, in: query, required: false, schema: { type: string } }
-        - { name: state, in: query, required: false, schema: { type: string } }
-        - { name: error, in: query, required: false, schema: { type: string } }
-      responses:
-        "303":
-          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
-        "401":
-          description: An API token was presented without a session cookie, and it is not valid.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /api/v1/connections/{forge}/sign-in:
-    put:
-      operationId: setConnectionSignIn
-      x-mcp-excluded: "Cookie-session only: it widens who can open the dashboard, and the spec refuses a personal API token with 403."
-      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
-      summary: Allow, or stop allowing, sign-in with a connected forge account
-      description: |
-        The per-forge opt-in for signing in to the dashboard with the account
-        linked for that forge. Off for every new link, and reset when
-        the forge is linked again. Turning it on needs the account id recorded
-        at link time; a link from before that was recorded answers 409 and
-        needs reconnecting. Turning it off answers 409 while it is the only way
-        in: no other forge is on and no passkey is registered. A browser session
-        only: a personal API token is refused with 403.
-      tags: [settings]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - name: forge
-          in: path
-          required: true
-          schema:
-            type: string
-            enum: [github, forgejo]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ConnectionSignInRequest"
-      responses:
-        "204":
-          description: Saved.
-        "400":
-          description: The body is not JSON or leaves out `enabled`.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: A personal API token was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: Not a forge, or that forge is not connected.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: >-
-            The link has no account recorded, so reconnect the forge first, or
-            this is the only way to sign in and no passkey is registered.
           content:
             application/json:
               schema:
@@ -1900,192 +1145,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /api/v1/settings/filter-state:
-    get:
-      operationId: getFilterState
-      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
-      x-mcp-excluded: "Cookie-session only: the spec refuses a personal API token with 403, so an MCP client cannot call it."
-      summary: The signed-in user's own saved dashboard/Insights filter state
-      description: |
-        A lightweight read of one opaque blob, deliberately not
-        GET /api/v1/settings itself for the same reason GET /api/v1/settings/theme
-        isn't either: this loads on every dashboard/Insights visit and
-        shouldn't provision webhook credentials as a side effect.
-        `{}` for a user who's never saved any filters yet, not a 404.
-        These are the web UI's own state: a signed-in browser session only,
-        and a personal API token is refused with 403.
-      tags: [settings]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: The saved state, or `{}` if none has ever been saved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FilterState"
-        "403":
-          description: A personal API token was presented. This endpoint is for a browser session.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
-      operationId: setFilterState
-      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
-      x-mcp-excluded: "Cookie-session only: the spec refuses a personal API token with 403, so an MCP client cannot call it."
-      summary: Save the signed-in user's own dashboard/Insights filter state
-      description: |
-        A dedicated, lightweight save separate from the main
-        PUT /api/v1/settings — filters change on nearly every click, a
-        mismatch for that endpoint's "always a full form submit"
-        convention. The body replaces the saved state entirely,
-        the same "always a full submit, just of a much smaller and
-        much more frequent thing" shape as the main settings PUT, not a
-        partial patch. Filters.js's own client-side code decides when
-        to call this: immediately for a discrete control, debounced
-        while the user is still typing in the free-text Title filter.
-        A signed-in browser session only: a personal API token is refused
-        with 403, so a script or agent can't change the filters the user
-        sees. Each save is logged with the user agent.
-
-        A save whose top-level `rev` is lower than the saved copy's is
-        ignored and answers 200 with the saved copy's `rev`, so the page can
-        catch up and send the save again. A page that is closing sends its
-        last save beside one already in flight, so the older one can arrive
-        last, and it must not replace the newer copy. A body with no `rev`,
-        or a saved copy with none, is always stored.
-      tags: [settings]
-      security: [{ cookieAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/FilterState"
-      responses:
-        "204":
-          description: Saved.
-        "200":
-          description: Ignored, because the saved copy has a higher `rev`. The body carries that `rev`.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [rev]
-                properties:
-                  rev:
-                    type: number
-                    description: The saved copy's revision.
-        "400":
-          description: The request body wasn't valid JSON, exceeded the size this endpoint accepts, or its `shared.label`, `shared.repo`, `shared.author` or `shared.milestone` held more than 20 values, more than 1000 characters, or a control character other than the newline between values. The message names the filter that failed.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: A personal API token was presented. This endpoint is for a browser session.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/tokens:
-    get:
-      operationId: listAPITokens
-      x-sdk-excluded: "The spec refuses a personal API token here, so an SDK caller cannot use it."
-      x-mcp-excluded: "A token must not enumerate, mint or revoke tokens: one leaked token would otherwise keep itself alive by minting others."
-      summary: List the signed-in user's own personal API tokens
-      description: Metadata only, per APIToken's own description — a raw value never reappears once created.
-      tags: [tokens]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Every live token, oldest first.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/APIToken"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    post:
-      operationId: createAPIToken
-      x-sdk-excluded: "The spec refuses a personal API token here, so an SDK caller cannot use it."
-      x-mcp-excluded: "A token must not mint tokens (see listAPITokens)."
-      summary: Generate a new personal API token
-      tags: [tokens]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/APITokenCreateRequest"
-      responses:
-        "201":
-          description: Created — the only response that ever carries the raw token.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/APITokenCreateResponse"
-        "400":
-          description: |
-            The request body wasn't valid JSON, label was blank, or
-            expiresAt wasn't in the future or was more than 366 days out.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/tokens/{id}:
-    delete:
-      operationId: deleteAPIToken
-      x-sdk-excluded: "The spec refuses a personal API token here, so an SDK caller cannot use it."
-      x-mcp-excluded: "A token must not revoke tokens (see listAPITokens)."
-      summary: Revoke a personal API token
-      description: |
-        Stops the token authenticating immediately. Idempotent — deleting
-        an id that's already gone (or never belonged to the signed-in
-        user) still answers 204, the same as any other delete-by-id
-        endpoint here, so a double-click or a retried request isn't an
-        error.
-      tags: [tokens]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - $ref: "#/components/parameters/PathTokenID"
-      responses:
-        "204":
-          description: Revoked (or already gone).
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
   /api/v1/repos/ignore:
     post:
       operationId: ignoreRepo
@@ -2125,7 +1184,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/repos/unignore:
     post:
       operationId: unignoreRepo
@@ -2156,7 +1214,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/repos/auto-update-branch/enable:
     post:
       operationId: enableAutoUpdateBranch
@@ -2197,7 +1254,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/repos/auto-update-branch/disable:
     post:
       operationId: disableAutoUpdateBranch
@@ -2235,7 +1291,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/repos/rebase-bots/enable:
     post:
       operationId: enableRebaseBots
@@ -2278,7 +1333,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/repos/rebase-bots/disable:
     post:
       operationId: disableRebaseBots
@@ -2315,7 +1369,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/pull-requests/merge:
     post:
       operationId: mergePullRequest
@@ -2434,7 +1487,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/auto-merge:
     post:
       operationId: enablePullRequestAutoMerge
@@ -2550,7 +1602,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/auto-merge/cancel:
     post:
       operationId: cancelPullRequestAutoMerge
@@ -2627,7 +1678,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/close:
     post:
       operationId: closePullRequest
@@ -2711,7 +1761,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/reopen:
     post:
       operationId: reopenPullRequest
@@ -2797,7 +1846,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/rerun-checks:
     post:
       operationId: rerunPullRequestChecks
@@ -2911,7 +1959,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/checks/cancel-run:
     post:
       operationId: cancelWorkflowRun
@@ -3007,7 +2054,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/hide:
     post:
       operationId: hidePullRequest
@@ -3075,7 +2121,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/pull-requests/auto-update:
     post:
       operationId: setPullRequestAutoUpdate
@@ -3130,7 +2175,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/pull-requests/unhide:
     post:
       operationId: unhidePullRequest
@@ -3171,7 +2215,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/pull-requests/update-branch:
     post:
       operationId: updatePullRequestBranch
@@ -3264,7 +2307,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/bot-rebase:
     post:
       operationId: postPullRequestBotRebase
@@ -3361,7 +2403,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/bot-rebase/cancel:
     post:
       operationId: cancelPullRequestBotRebase
@@ -3438,7 +2479,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/pull-requests/rerunnable:
     get:
       operationId: getPullRequestRerunnable
@@ -3532,7 +2572,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/pull-requests/checks:
     get:
       operationId: getPullRequestChecks
@@ -3639,7 +2678,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/pull-requests/merge-state:
     get:
       operationId: getPullRequestMergeState
@@ -3699,7 +2737,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/pull-requests/details:
     get:
       operationId: getPullRequestDetails
@@ -3811,7 +2848,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/issues/details:
     get:
       operationId: getIssueDetails
@@ -3930,7 +2966,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/issues/close:
     post:
       operationId: closeIssue
@@ -4010,7 +3045,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/issues/reopen:
     post:
       operationId: reopenIssue
@@ -4078,7 +3112,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/issues/comment:
     post:
       operationId: commentOnIssue
@@ -4151,7 +3184,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/issues/closed:
     get:
       operationId: listClosedIssues
@@ -4425,7 +3457,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/releases/details:
     get:
       operationId: getReleaseDetails
@@ -4523,7 +3554,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/merge-stack-jobs:
     post:
       operationId: startMergeStackJob
@@ -4589,7 +3619,6 @@ paths:
                 anyOf:
                   - $ref: "#/components/schemas/ActionError"
                   - $ref: "#/components/schemas/Error"
-
   /api/v1/merge-stack-jobs/{id}:
     get:
       operationId: getMergeStackJob
@@ -4626,7 +3655,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/queued-actions:
     get:
       operationId: listQueuedActions
@@ -4737,7 +3765,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
-
   /api/v1/queued-actions/{id}:
     delete:
       operationId: cancelQueuedAction
@@ -4770,87 +3797,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
-  /readyz:
-    get:
-      operationId: ready
-      x-sdk-excluded: "A readiness probe for the orchestrator."
-      x-mcp-excluded: "A readiness probe for the orchestrator."
-      summary: Readiness
-      description: |
-        Answers 200 once the server can actually serve: the database answers
-        a ping with its schema in place, and the first dashboard refresh has
-        completed, or 30 seconds have passed since it started. The wait is
-        bounded because how fast a forge answers is how fresh the data is,
-        not whether the server can serve: a slow or unreachable forge must not
-        keep the container unready. A refresh that finished with a forge
-        unreachable counts, and a forge going unreachable afterwards never
-        turns this into a 503. See forges[].reachable on the dashboard
-        response for that. Before any account has signed in there is no
-        refresh to wait for, so only the database is checked.
-
-        The database ping gets 2 seconds, less than the HEALTHCHECK's own 5,
-        so a database that doesn't answer turns into a 503 instead of a hung
-        probe. The ping's result, pass or fail, is reused for about 3
-        seconds, so probes arriving every second don't each reach the
-        database. On SIGTERM this answers 503 ("shutting down") at once, and
-        the server waits a drain period (`SHUTDOWN_DRAIN`, default 5 seconds)
-        before it stops accepting connections, so a router that polls this
-        path stops sending traffic first.
-
-        The container's HEALTHCHECK probes this path (`/healthz` stays the
-        cheap liveness answer), so Docker's single health state and Compose's
-        `depends_on: condition: service_healthy` mean "ready", not just
-        "started".
-      tags: [health]
-      responses:
-        "200":
-          description: |
-            The server can serve. The body also says how many goroutines and
-            OS threads the process holds. The container's pids limit counts
-            threads, so a climb here shows before the healthcheck can no
-            longer start.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Ready"
-              example:
-                status: ok
-                goroutines: 42
-                threads: 14
-        "503":
-          description: |
-            Not ready yet, the database is failing or slow, or the server is
-            shutting down. The body carries a short reason only: no paths, no
-            driver errors, no secrets.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: database unavailable
-
-  /healthz:
-    get:
-      operationId: health
-      x-sdk-excluded: "A liveness probe for the orchestrator."
-      x-mcp-excluded: "A liveness probe for the orchestrator."
-      summary: Liveness
-      description: |
-        Answers 200 once the server has started. Doesn't reflect whether
-        either forge is reachable — see forges[].reachable on the dashboard
-        response for that.
-      tags: [health]
-      responses:
-        "200":
-          description: The process is up.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Health"
-              example:
-                status: ok
-
   /api/version:
     get:
       operationId: getVersion
@@ -4882,7 +3828,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/status:
     get:
       operationId: getStatus
@@ -4922,7 +3867,6 @@ paths:
               example:
                 phase: ready
                 version: 0.12.1
-
   /api/v1/dashboard:
     get:
       operationId: getDashboard
@@ -4957,228 +3901,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
-  /api/v1/dashboard/stream:
-    get:
-      operationId: streamDashboard
-      x-sdk-excluded: "A server-sent event stream for the page; it generates badly."
-      x-mcp-excluded: "A server-sent event stream; a tool call answers once. get_dashboard covers the data."
-      summary: Server-Sent Events stream of the signed-in user's own dashboard
-      description: |
-        Pushes a fresh snapshot every time this user's background
-        refresh produces one — most notably right after a verified
-        webhook delivery (see the webhooks tag) triggers an immediate
-        one, which is what turns that into a live update instead of
-        something only the next scheduled refresh picks up.
-
-        The whole snapshot is the first message on every connection, so a
-        client that connects or reconnects starts from the full board. It is
-        the only default message: after it, the stream sends what changed as
-        named events, in the shape GET /api/v1/dashboard lists the same
-        things in. A refresh that changed no subject sends no event.
-
-        - A `subject` event for each pull request, issue or main branch that
-          is new, changed, or no longer listed (`removed`). One event changes
-          one subject, so a change to several sends several. A subject that
-          stops matching this connection's `includeDrafts` or
-          `includeHidden` is sent as removed, and one that starts matching
-          is sent as changed.
-        - A `board` event when something that belongs to no single subject
-          changed: forge health, counts, repositories, rate limits, queued
-          actions, auto-merged pull requests.
-
-        Each connection is told what differs from what it was last sent, not
-        from the previous snapshot. A client that reads slowly may miss whole
-        snapshots, but never a change: the next events carry every difference.
-        A snapshot older than one already sent on the connection is dropped, so
-        a subject never goes back to an earlier state. Before this change the
-        whole snapshot followed every change as a default message, so a client
-        that listens only for default messages no longer sees updates after the
-        first and must follow the named events. The poll below still reads the
-        whole board.
-
-        The frontend's own 30-second poll against GET /api/v1/dashboard
-        keeps running unconditionally, connected or not — a browser or
-        proxy that can't hold an SSE connection open just never
-        benefits from this, rather than the dashboard going stale
-        silently.
-
-        `includeDrafts` is read once, when the connection opens, and
-        applies to every event on it. A client that changes its mind
-        reconnects with the new value.
-
-        A client that passes `sid` can also follow the job lists of the
-        pull requests and default branches it has open, through
-        `POST /api/v1/dashboard/stream/watch`. Each list arrives as named
-        `run` events on this stream, one for each workflow run attempt, so a
-        client that only listens for default messages never sees one. A
-        reconnect reuses the same `sid` with nothing watched, so the client
-        sends its watch again.
-      tags: [dashboard]
-      parameters:
-        - $ref: "#/components/parameters/QueryIncludeDrafts"
-        - $ref: "#/components/parameters/QueryIncludeHidden"
-        - name: sid
-          in: query
-          required: false
-          description: |
-            A random id the client makes up for this connection, 8 to 64
-            letters, digits and dashes. It names the stream for the watch
-            call. Anything else is ignored and the stream watches nothing.
-          schema:
-            type: string
-            pattern: "^[A-Za-z0-9-]{8,64}$"
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: |
-            An SSE stream. Each event's `data` field is a JSON-encoded
-            snapshot, identical in shape to GET /api/v1/dashboard's
-            response body. A named `subject` event carries a
-            `SubjectEvent`, a `board` event `BoardFacts` and a `run` event a
-            `RunEvent` instead. A named `restarting` event carries a
-            `RestartingEvent`: the server is shutting down, it is sent once,
-            and the stream ends right after it.
-          content:
-            text/event-stream:
-              schema:
-                anyOf:
-                  - $ref: "#/components/schemas/Dashboard"
-                  - $ref: "#/components/schemas/SubjectEvent"
-                  - $ref: "#/components/schemas/BoardFacts"
-                  - $ref: "#/components/schemas/RunEvent"
-                  - $ref: "#/components/schemas/RestartingEvent"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: No background refresh is running yet — Settings has never been saved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/dashboard/stream/watch:
-    post:
-      operationId: watchDashboardStreamChecks
-      x-sdk-excluded: "Steers an open event stream."
-      x-mcp-excluded: "Steers an open event stream, which a tool call cannot hold. get_pull_request_checks and get_main_branch_checks list the jobs once."
-      summary: Choose which job lists a dashboard stream sends
-      description: |
-        Replaces the set of pull requests and default branches whose job
-        lists the stream named by `streamId` sends as `run` events.
-        The server lists a subject when it is newly watched, when its row
-        in a new snapshot changed (CI state, check counts, a branch's run,
-        or a Forgejo pull request's head commit getting a newer status),
-        and when `refresh` is true. Nothing else costs a forge
-        request. A failed listing is sent as an event with `error` set,
-        and every snapshot after it tries again, changed or not, until a
-        listing works.
-
-        A listing is one event for each workflow run attempt the subject
-        holds, then one with `gone` set for each run attempt the last
-        listing sent and this one lacks. The last event of a listing has
-        `final` set. A rerun keeps its run id and takes a new attempt, so
-        its event carries a new `key` and the first attempt's key comes
-        back as gone. The event is the JSON of the `RunEvent` schema.
-      tags: [dashboard]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/StreamWatchRequest"
-      security: [{ bearerAuth: [] }]
-      responses:
-        "204":
-          description: The watch is set. The lists follow on the stream.
-        "400":
-          description: |
-            The body is not valid, a subject is malformed, or there are more
-            than 8 subjects.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: No open stream has that id.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/v1/presence:
-    post:
-      operationId: reportDashboardPresence
-      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
-      x-mcp-excluded: "Cookie-session only: the spec refuses a personal API token with 403, so an MCP client cannot call it."
-      summary: Say whether a browser tab of the dashboard is being looked at
-      description: |
-        The page calls this when its tab becomes visible or hidden
-        (`document.visibilityState`), when the person stops or resumes
-        using it, and on a slow heartbeat while it is visible. While at
-        least one tab is visible, has had input recently and keeps sending
-        heartbeats, the dashboard counts as in use and the scheduled
-        background refresh keeps running. When every tab has said it is
-        hidden, or has stopped sending heartbeats for three heartbeat
-        periods (a closed laptop, a crashed browser), the dashboard counts
-        as unused and, after the idle period, the scheduled refresh rests
-        (see `IDLE_AFTER`). A tab that becomes visible after the refresh
-        rested makes it run once.
-
-        This call is the only way the server learns whether a tab is
-        looked at. An open live stream says nothing about it, and neither
-        does a read carrying `X-Background-Read`. The call itself is not a
-        request that counts as use; only a visible report is.
-
-        A browser session only: a personal API token is refused with 403,
-        so a script cannot hold the refresh active.
-
-        The answer carries the two timings the page follows, so neither
-        is hard-coded in the browser.
-      tags: [dashboard]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PresenceReport"
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: The report was recorded.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PresenceAnswer"
-        "403":
-          description: A personal API token was presented. This call is for a browser session.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "400":
-          description: The body is not JSON, or `viewerId` or `visible` is missing or malformed.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
   /api/v1/dashboard/refresh:
     post:
       operationId: refreshDashboard
@@ -5265,7 +3987,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/main-branches:
     get:
       operationId: getMainBranches
@@ -5314,7 +4035,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/checks/log:
     get:
       operationId: getCheckLog
@@ -5461,206 +4181,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
-  /api/v1/images:
-    get:
-      operationId: getImage
-      x-sdk-excluded: "Returns image bytes for a browser to draw."
-      summary: Read an image embedded in a forge's Markdown, through the server
-      description: |
-        The details dialog shows the images in a description or comment by
-        pointing its `<img>` here, never at the forge or a third party. The
-        server fetches the image and returns the bytes, so the browser sends no
-        request to another host, and a private repository's attachment loads
-        without the forge token ever reaching the browser.
-
-        Only the forge the item belongs to is reached, apart from the avatar
-        hosts named below for `kind=avatar`. Forgejo: the saved
-        instance, with the saved token sent to that host only. GitHub:
-        `github.com` and its user-content hosts (`user-images`,
-        `private-user-images`, `raw`, `gist`, `avatars` and `repository-images`
-        under `githubusercontent.com`, and GitHub's user-asset storage host
-        that `user-attachments` links redirect to), without a
-        token, since its attachment links are signed. A
-        `github.com/user-attachments/...` link in a private repository is not
-        served unsigned, so when `fullName` and `number` (or `tag`, or the
-        `comment` it was posted in) name where it sits, the server reads that
-        item's or comment's rendered HTML through the
-        GitHub API with the saved token and fetches the signed address found
-        there instead, without the token. If the lookup finds nothing or fails, or the signed address is on a host
-        that isn't allowed or doesn't load, the link is fetched as written.
-        Each such image costs one GitHub API request, which is never served from
-        the ETag cache because the signature expires. Any other host, scheme or
-        address answers 403 without a request. A redirect is followed only to
-        another allowed host, and at most three times. GitHub's hosts are also
-        refused at connect time if they resolve to a non-public address.
-
-        With `kind=avatar` on either forge, four more hosts are allowed:
-        `gravatar.com`, `secure.gravatar.com`, `seccdn.libravatar.org` and
-        `cdn.libravatar.org`. They are fetched over https only, by exact name,
-        with no token and only at a public address, and a redirect off that list
-        is refused. Without `kind=avatar` they answer 403 like any other host.
-        An avatar link on an allowed host that redirects to one of the four is
-        followed there under the same rules. All of this is on by default. With
-        the server's `FEDERATED_AVATARS=off`, no request goes to the four hosts
-        and such an avatar answers 403, except that a saved instance on one of
-        them still serves its own images.
-
-        The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
-        host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
-        SVG and anything else answers 415.
-
-        A refusal that will repeat for the same address, a 403 or a 404, carries
-        `Cache-Control: private, max-age=300`, so the browser doesn't ask again
-        on every render. A successful image keeps `private, max-age=3600`.
-        Other failures carry no `Cache-Control`.
-
-        The cost is bounded. At most 8 fetches run upstream at once; another
-        request waits up to 5 seconds for a slot, then answers 503 with
-        `Retry-After`. A fetched image is served again from a server-side cache
-        for 5 minutes, without a new upstream fetch. The answer carries
-        `nosniff` and a sandboxing `Content-Security-Policy`, and is cacheable
-        by the browser for an hour.
-      tags: [dashboard]
-      x-mcp-excluded: Returns image bytes for a browser to draw; an MCP tool has no use for them.
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: forge
-          in: query
-          required: true
-          schema:
-            type: string
-            enum: [github, forgejo]
-        - name: url
-          in: query
-          required: true
-          schema:
-            type: string
-          description: The absolute address of the image, as written in the Markdown.
-        - name: fullName
-          in: query
-          required: false
-          schema:
-            type: string
-          description: |
-            GitHub only. "owner/repo" of the issue, pull request or release the
-            image is embedded in. Used with `number` or `tag` to find a private
-            attachment's signed address.
-        - name: number
-          in: query
-          required: false
-          schema:
-            type: integer
-          description: GitHub only. The issue or pull request the image is embedded in.
-        - name: tag
-          in: query
-          required: false
-          schema:
-            type: string
-          description: GitHub only. The release the image is embedded in; wins over `number`.
-        - name: comment
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-          description: |
-            GitHub only. The number of the issue or pull request comment the
-            image is embedded in (a `DetailsComment.id`); wins over `tag` and
-            `number`. A comment's body is a different object from the item's, so
-            the server reads that comment's rendered HTML for the signed
-            address. A value that isn't a positive whole number looks nothing
-            up.
-        - name: kind
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [avatar]
-          description: Set to `avatar` for an avatar or repository logo, which has a 512 KiB size cap instead of 8 MiB.
-        - name: width
-          in: query
-          required: false
-          schema:
-            type: integer
-            enum: [320, 640, 960, 1280]
-          description: |
-            Scale the image down to this many pixels wide, keeping its aspect
-            ratio, for a thumbnail slot. Absent, the original bytes are
-            returned, so a viewer can show the full image. Any other value,
-            or one not written plainly (`0320`, `+320`), answers 400; it is
-            refused, not snapped. The original is returned
-            unchanged when it is no wider, when it is a GIF (which may be
-            animated), when it cannot be decoded (an animated WebP, say), when it is
-            a JPEG, PNG or WebP with an EXIF orientation other than upright (or
-            a PNG or WebP whose orientation metadata cannot be read), or
-            when scaling would not make it smaller. A JPEG stays a JPEG; a PNG
-            or WebP comes back as a PNG. A source over 16 million pixels,
-            judged from its header before anything is decoded, answers 413.
-      responses:
-        "200":
-          description: The image.
-          content:
-            image/png:
-              schema: { type: string, format: binary }
-            image/jpeg:
-              schema: { type: string, format: binary }
-            image/gif:
-              schema: { type: string, format: binary }
-            image/webp:
-              schema: { type: string, format: binary }
-        "400":
-          description: "`url` is missing, `forge` is not github or forgejo, `kind` is set to something other than `avatar`, `width` is not one of the allowed sizes, or no credentials are saved for that forge."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie or token was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: The address is outside the forge's hosts, or the saved token can't read the image.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: The forge has no such image.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "413":
-          description: The image is over 8 MiB, or over 512 KiB for `kind=avatar`, or over 16 million pixels when `width` asks for a resize.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "415":
-          description: The address does not serve a PNG, JPEG, GIF or WebP image.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "502":
-          description: The forge was unreachable or answered something this app could not use.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "503":
-          description: Too many images are loading; no fetch slot freed within 5 seconds. Retry after the `Retry-After` delay.
-          headers:
-            Retry-After:
-              schema: { type: string }
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
   /api/v1/main-branches/advisories:
     get:
       operationId: listAdvisories
@@ -5768,7 +4288,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/main-branches/rerun-checks:
     post:
       operationId: rerunMainBranchChecks
@@ -5903,7 +4422,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/stats/webhook-facts:
     get:
       operationId: getWebhookFactStats
@@ -5938,7 +4456,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/server-events:
     get:
       operationId: listServerEvents
@@ -6089,8 +4606,7 @@ paths:
         - name: number
           in: query
           description: >-
-            Of `repo`'s events, keep those naming this pull request or issue.
-            Refused without `repo`.
+            Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`.
           schema: { type: integer, minimum: 1 }
         - $ref: "#/components/parameters/ServerEventInitiator"
         - $ref: "#/components/parameters/ServerEventMinSeverity"
@@ -6123,7 +4639,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
   /api/v1/server-events/facets:
     get:
       operationId: getServerEventFacets
@@ -6181,96 +4696,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-
-  /api/webhooks/github/{webhookToken}:
-    post:
-      operationId: receiveGitHubWebhook
-      x-sdk-excluded: "A signed callback from GitHub, not an SDK call."
-      x-mcp-excluded: "A signed callback from GitHub, authenticated by its signature, not by a user."
-      summary: Receive a GitHub repository webhook delivery
-      description: |
-        Triggers an immediate refresh for the user webhookToken identifies,
-        once the request's `X-Hub-Signature-256` header is verified against
-        that user's webhook secret. Every delivery GitHub can send for a
-        repository webhook (a new pull request, a closed issue, a status or
-        check-run update, even the `ping` event GitHub sends when the
-        webhook is first created) refreshes the repository it names, except
-        one whose signed body shows nothing on the board can have changed
-        (a push to a branch nothing shown uses, say; see docs/webhooks.md).
-      tags: [webhooks]
-      # Not session-or-bearer authenticated like everything else in this
-      # spec — the path's token is the instance's webhook token, and the request's
-      # own HMAC signature is what proves it actually came from their
-      # forge. Explicit rather than left to the top-level default so
-      # this reads as a deliberate exception, not an oversight.
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/PathWebhookToken"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: GitHub's own event payload — its shape isn't ours to describe.
-      responses:
-        "204":
-          description: Signature verified; a refresh was triggered unless nothing shown can have changed.
-        "401":
-          description: The X-Hub-Signature-256 header was missing or didn't verify against this user's webhook secret.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: No user's webhook token matches webhookToken.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /api/webhooks/forgejo/{webhookToken}:
-    post:
-      operationId: receiveForgejoWebhook
-      x-sdk-excluded: "A signed callback from Forgejo, not an SDK call."
-      x-mcp-excluded: "A signed callback from Forgejo, authenticated by its signature, not by a user."
-      summary: Receive a Forgejo repository webhook delivery
-      description: |
-        Triggers an immediate refresh for the user webhookToken identifies,
-        once the request's signature header is verified against that
-        user's webhook secret — `X-Forgejo-Signature` on a webhook set up
-        with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-        legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
-        delivery refreshes the repository it names, except a release, which
-        no Forgejo row shows (see docs/webhooks.md).
-      tags: [webhooks]
-      # See receiveGitHubWebhook's own comment on this same field.
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/PathWebhookToken"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: Forgejo's own event payload — its shape isn't ours to describe.
-      responses:
-        "204":
-          description: Signature verified; a refresh was triggered unless nothing shown can have changed.
-        "401":
-          description: Both signature headers were missing, or neither verified against this user's webhook secret.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: No user's webhook token matches webhookToken.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
 components:
   securitySchemes:
     # Applied via a `security:` block on every operation that accepts it
@@ -6289,48 +4714,6 @@ components:
       in: cookie
       name: forge_dashboard_session
       description: The session cookie of a signed-in browser. Operations that list only this refuse a personal API token with 403.
-
-  headers:
-    XRequestId:
-      description: |
-        The id of this request. The server's log line for it repeats the id
-        as `request_id`. A caller's own `X-Request-Id` of up to 64 letters,
-        digits, `-` or `_` is kept; anything else is replaced.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 64
-        pattern: "^[A-Za-z0-9_-]+$"
-
-  responses:
-    AuthRateLimited:
-      description: |
-        This address made too many sign-in or registration requests. The
-        four ceremony endpoints (`/api/v1/auth/register/begin`,
-        `/api/v1/auth/register/finish`, `/api/v1/auth/login/begin` and
-        `/api/v1/auth/login/finish`), the forge sign-in's begin
-        (`/api/v1/auth/oauth/{forge}/begin`) and its callback share one
-        allowance per client address: a burst of 10 requests, then one more
-        every 6 seconds. A person signing in uses two requests, so one with an
-        address of their own doesn't reach it. Visitors a trusted proxy gives
-        no address share one larger bucket, which others can use up. Wait
-        `Retry-After` seconds and try again. The client address is the
-        connection's own, or the one a trusted reverse proxy forwarded in
-        `X-Forwarded-For`; see the `TRUSTED_PROXIES` setting in the
-        configuration docs.
-      headers:
-        X-Request-Id:
-          $ref: "#/components/headers/XRequestId"
-        Retry-After:
-          description: Seconds until this address may make another of these requests.
-          schema:
-            type: integer
-            minimum: 1
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-
   parameters:
     HeaderBackgroundRead:
       name: X-Background-Read
@@ -6368,8 +4751,7 @@ components:
       name: initiator
       in: query
       description: >-
-        Repeatable. Keep the events caused by any of them; `none` matches
-        an event with no `attrs.initiator`. Refused with `type=request`.
+        Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`.
       style: form
       explode: true
       schema:
@@ -6400,20 +4782,6 @@ components:
       name: until
       in: query
       schema: { type: string, format: date-time }
-    PathWebhookToken:
-      name: webhookToken
-      in: path
-      required: true
-      schema:
-        type: string
-
-    PathTokenID:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
-
     QueryIncludeHidden:
       name: includeHidden
       in: query
@@ -6428,7 +4796,6 @@ components:
       schema:
         type: boolean
         default: false
-
     QueryIncludeDrafts:
       name: includeDrafts
       in: query
@@ -6442,29 +4809,7 @@ components:
       schema:
         type: boolean
         default: false
-
   schemas:
-    ForgeCallSubject:
-      type: string
-      description: What a `forge_call` event's `subject` can be.
-      enum:
-        - merge
-        - close
-        - reopen
-        - update_branch
-        - auto_merge
-        - cancel_auto_merge
-        - dependabot
-        - renovate_rebase
-        - cancel_renovate_rebase
-        - rerun_checks
-        - cancel_run
-        - rerun_branch_checks
-        - retarget
-        - image
-        - refresh
-        - token_refresh
-        - list_checks
     ServerEventKind:
       type: string
       description: What kind of thing the server did.
@@ -6498,21 +4843,7 @@ components:
         subject:
           type: string
           description: >-
-            What the event was about: a route pattern, for a forge call one of
-            ForgeCallSubject, for an MCP call the tool's name, `stream` for a
-            live stream, `delivery` for a webhook delivery, `hook` for a
-            webhook the server couldn't check or maintain, `server` for a start
-            or stop, the part of a dashboard answer that was left out, or, for
-            an automation event, `auto_merge`, `queued_action` or `merge_stack`.
-            A `scheduled_merge` event is about `scheduled_merge`: its `code` is
-            `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer
-            open) or `not_merged`, a `warn` recorded once per head when checks
-            passed and the forge still hasn't merged after a few minutes. A
-            merge that only a refresh saw is recorded `left`, since the list of
-            open pull requests doesn't say how one ended. `attrs` name the
-            forge, repo, number, head, mergeStatus and ci.
-            An `auth` event is about the step of signing in or setup, such as
-            `sign_in`.
+            What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge` event is about `scheduled_merge`: its `code` is `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer open) or `not_merged`, a `warn` recorded once per head when checks passed and the forge still hasn't merged after a few minutes. A merge that only a refresh saw is recorded `left`, since the list of open pull requests doesn't say how one ended. `attrs` name the forge, repo, number, head, mergeStatus and ci. An `auth` event is about the step of signing in or setup, such as `sign_in`.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }
@@ -6550,32 +4881,6 @@ components:
         properties:
           value: { type: string }
           count: { type: integer, minimum: 0 }
-    Health:
-      type: object
-      required: [status]
-      properties:
-        status:
-          type: string
-          const: ok
-
-    Ready:
-      type: object
-      required: [status, goroutines]
-      properties:
-        status:
-          type: string
-          const: ok
-        goroutines:
-          type: integer
-          minimum: 1
-          description: Goroutines the process holds right now.
-        threads:
-          type: integer
-          minimum: 1
-          description: |
-            OS threads the process holds right now, read from
-            `/proc/self/status`. Left out where that can't be read.
-
     Version:
       type: object
       required: [version, apiVersion]
@@ -6592,7 +4897,6 @@ components:
             The release tag this binary was built from, with no leading
             "v" — or "dev" for a build outside the release pipeline.
           examples: ["0.12.1", dev]
-
     Status:
       type: object
       required: [phase, version]
@@ -6611,7 +4915,6 @@ components:
             "v", or "dev" for a build outside the release pipeline. A page
             built from another release knows a new one was deployed.
           examples: ["0.12.1", dev]
-
     Error:
       type: object
       required: [error]
@@ -6635,7 +4938,6 @@ components:
             board needs, or its permissions could not be read. `error` names
             the account and, where known, each permission with what it needs
             and has.
-
     RateLimitedError:
       description: >-
         A read the forge rate-limited.
@@ -6647,19 +4949,12 @@ components:
               type: string
               format: date-time
               description: >-
-                When the exhausted budget comes back. Absent when the forge
-                didn't say, and when it limited the request with budget still
-                left (GitHub's secondary limit), since no reset time is known
-                then. On Forgejo it comes from the `Retry-After` header.
-
+                When the exhausted budget comes back. Absent when the forge didn't say, and when it limited the request with budget still left (GitHub's secondary limit), since no reset time is known then. On Forgejo it comes from the `Retry-After` header.
     ActionError:
       type: object
       required: [error, code, message]
       description: >-
-        The structured result of a refused pull request action (Merge,
-        Close, Update branch, Enable auto-merge, Dependabot and Renovate
-        rebase). `code` and `message` are what a client should act on
-        and show.
+        The structured result of a refused pull request action (Merge, Close, Update branch, Enable auto-merge, Dependabot and Renovate rebase). `code` and `message` are what a client should act on and show.
       properties:
         error:
           type: string
@@ -6763,47 +5058,6 @@ components:
           type: string
           format: date-time
           description: Only with `already_merged`, and only when the forge said. When the pull request was merged. Either of `mergedBy` and `mergedAt` can come without the other, and `message` names neither.
-
-    PresenceReport:
-      type: object
-      required: [viewerId, visible]
-      properties:
-        viewerId:
-          type: string
-          minLength: 8
-          maxLength: 64
-          description: |
-            Names one browser tab, chosen by the page when it loads. Not a
-            user id and not stored beyond the tab's heartbeats.
-          examples: [3f1c9a52-7d2e-4a6b-9f10-5b8e2c7d1a44]
-        visible:
-          type: boolean
-          description: |
-            True while the tab is visible and has had input recently. False
-            once it is hidden or the person has stopped using it.
-    PresenceAnswer:
-      type: object
-      required: [heartbeatSeconds, idleAfterSeconds]
-      properties:
-        heartbeatSeconds:
-          type: integer
-          minimum: 1
-          description: How often a visible tab reports itself visible again.
-        idleAfterSeconds:
-          type: integer
-          minimum: 0
-          description: |
-            How long a visible tab may go without input before it reports
-            `visible: false`. 0 means the server's idle mode is off and the
-            page never needs to.
-    RegistrationStatus:
-      type: object
-      required: [open]
-      properties:
-        open:
-          type: boolean
-          description: True only when the instance has zero registered users.
-
     AuthOAuthBeginRequest:
       type: object
       properties:
@@ -6835,7 +5089,6 @@ components:
             Forges the owner can sign in with. Empty while registration is open.
           items:
             $ref: "#/components/schemas/AuthMethodForge"
-
     AuthMethodForge:
       type: object
       required: [forge, label, icon]
@@ -6852,45 +5105,6 @@ components:
           type: string
           enum: [github, forgejo]
           description: A stable token the page maps to the forge's brand icon.
-
-    WebAuthnCeremonyOptions:
-      type: object
-      description: |
-        The WebAuthn specification's own JSON shape for
-        `PublicKeyCredentialCreationOptions`/`PublicKeyCredentialRequestOptions`
-        (the begin responses) and `PublicKeyCredential`
-        (the finish request bodies) — passed through to and from the
-        browser's own `navigator.credentials` API untouched, so this
-        contract intentionally doesn't re-model WebAuthn's own schema.
-      additionalProperties: true
-
-    FilterState:
-      type: object
-      description: |
-        The dashboard/Insights filter bar's own saved shape (and the
-        Branches page's status, forge, advisories, search, author and commit date
-        (`author` and `committed`, the empty string while unset), in a `branches`
-        group) —
-        whatever the frontend's `$lib/filters` `loadState`/`saveState` already produce
-        client-side (shared forge/repo/label/author/milestone/title/created/
-        updated/groupBy, plus the two board-owned extras with no
-        equivalent on the other entity type). `shared.label`,
-        `shared.repo` (forge-qualified, `forge:owner/name`) and
-        `shared.author` and `shared.milestone` are each one lowercase value, or several separated
-        by a newline: the filter matches an item with any of them, and a
-        single value saved before they took several still reads as a list
-        of one. At most 20 values and 1000 characters in each, with no
-        control character other than the separator; a save over either is
-        refused. This server stores and
-        returns it verbatim, byte for byte. Apart from those limits it reads
-        one field: a top-level numeric `rev`, used to ignore a save whose
-        `rev` is lower than the saved copy's (a missing or non-numeric `rev`
-        is never ignored). It validates nothing else about the shape — the
-        same "opaque blob, not this layer's concern" treatment
-        WebAuthnCeremonyOptions above gets for every other field, so a
-        client-side shape change there never needs a matching spec change.
-      additionalProperties: true
-
     SessionUser:
       type: object
       required: [username, displayName, kind]
@@ -6908,7 +5122,6 @@ components:
             forge account and can't add a passkey or disconnect a forge. A
             request with a personal API token and no cookie reports `passkey`,
             since a token can do both.
-
     SettingsResponse:
       type: object
       description: |
@@ -7133,7 +5346,6 @@ components:
             Only this viewer's issues are counted. On GET and on the PUT
             response alike: a PUT returns the counts for the list it just
             saved, worked out from the issues the viewer had before the save.
-
     SettingsSummary:
       type: object
       description: |
@@ -7250,7 +5462,6 @@ components:
           enum: ["", light, dark]
         timezone:
           type: string
-
     SettingsRequest:
       type: object
       description: |
@@ -7376,27 +5587,6 @@ components:
             plain words ("ignoredTitles entry 2, "(": missing closing )"),
             and nothing is saved. More than 20 entries, or an entry over 200
             characters, is a 400 too. See SettingsResponse.ignoredTitles.
-
-    StartForgejoConnectionRequest:
-      type: object
-      required: [instanceUrl]
-      properties:
-        instanceUrl:
-          type: string
-          format: uri
-          maxLength: 2048
-          example: https://git.example.com
-        returnTo:
-          $ref: "#/components/schemas/SignInReturnTo"
-        clientId:
-          type: string
-          maxLength: 256
-          description: |-
-            The Client ID of a public OAuth client (Confidential client unticked,
-            PKCE, no secret) the owner created on their own Forgejo. Required
-            when the server has no Forgejo OAuth client configured, except
-            when signing in again to the connected instance, which reuses the
-            stored one. The id is public, and is kept so refreshes can name it.
     StartGitHubConnectionRequest:
       type: object
       properties:
@@ -7411,12 +5601,6 @@ components:
         list, never an address; any other value is refused with 400.
       enum: [setup, settings]
       maxLength: 8
-    ConnectionSignInRequest:
-      type: object
-      required: [enabled]
-      properties:
-        enabled:
-          type: boolean
     ConnectionAuthorizeResponse:
       type: object
       required: [authorizeUrl]
@@ -7670,32 +5854,6 @@ components:
         instanceUrl:
           type: string
           format: uri
-    SetupErrorCode:
-      type: string
-      description: |
-        Why a sign-in or an install came back with something not stored, as the
-        `error` query of the redirect to `/setup`, or to `/settings.html` for a
-        sign-in started there. Nothing was stored, except that a sign-in ending
-        in `installations_unavailable` did link the account, and one ending in
-        `apply_failed` (from creating the GitHub App) did store the app, which
-        may already be in effect. `needs_reconnect` is no failure: a sign-in to
-        the dashboard worked and a session started, but the forge had rejected
-        the link stored for that account. A client treats a
-        value it doesn't know as a generic failure.
-      x-extensible-enum:
-        - access_denied
-        - invalid_state
-        - exchange_failed
-        - account_unreadable
-        - save_failed
-        - not_connected
-        - installation_unverified
-        - installations_unavailable
-        - app_invalid_state
-        - app_creation_failed
-        - app_save_failed
-        - apply_failed
-        - needs_reconnect
     SetupInstallation:
       type: object
       required: [id, accountLogin, saved, suspended]
@@ -7857,144 +6015,6 @@ components:
           format: int64
         showOnBoard:
           type: boolean
-
-    ThemeResponse:
-      type: object
-      description: See GET /api/v1/settings/theme's own description.
-      required: [theme]
-      properties:
-        theme:
-          type: string
-          enum: ["", light, dark]
-
-    ThemeRequest:
-      type: object
-      description: See PUT /api/v1/settings/theme's own description.
-      required: [theme]
-      properties:
-        theme:
-          type: string
-          maxLength: 5
-          enum: ["", light, dark]
-
-    TimezoneResponse:
-      type: object
-      description: See GET /api/v1/settings/timezone's own description.
-      required: [timezone]
-      properties:
-        timezone:
-          type: string
-          description: An IANA zone name such as `Europe/Amsterdam`, or empty for the browser's own.
-          examples: [Europe/Amsterdam]
-
-    TimezoneRequest:
-      type: object
-      description: See PUT /api/v1/settings/timezone's own description.
-      required: [timezone]
-      properties:
-        timezone:
-          type: string
-          maxLength: 64
-          description: An IANA zone name, or empty for the browser's own. `Local` is refused.
-
-    Credential:
-      type: object
-      description: |
-        A registered passkey's own metadata — never the
-        credential itself, which never leaves the authenticator that
-        created it; WebAuthn's whole design is that the server only ever
-        sees a public key and signed assertions, not a secret to lose.
-      required: [id, label, createdAt]
-      properties:
-        id:
-          type: string
-          description: This passkey's own credential ID (base64url), distinct from the account's user ID.
-        label:
-          type: string
-          description: The passkey's name, given at registration and changeable with `PATCH /api/v1/auth/credentials/{id}`. Empty when it was never named; clients then fall back to `createdAt`.
-        createdAt:
-          type: string
-          format: date-time
-
-    RenameCredentialRequest:
-      type: object
-      required: [label]
-      properties:
-        label:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: The new name. Trimmed first; blank is refused.
-
-    APIToken:
-      type: object
-      description: |
-        A personal API token's own metadata — never the token value
-        itself, which only ever appears once, in
-        APITokenCreateResponse's own response body at creation time.
-      required: [id, label, createdAt, expiresAt]
-      properties:
-        id:
-          type: string
-        label:
-          type: string
-          description: The name given at creation time, so a list of several is tellable apart.
-        createdAt:
-          type: string
-          format: date-time
-        expiresAt:
-          type: string
-          format: date-time
-          description: |
-            When this token stops authenticating requests —
-            always set, mandatory at creation, no "never expires"
-            option. A token whose expiration has passed is rejected the
-            same way an invalid one is.
-        lastUsedAt:
-          type: string
-          format: date-time
-          description: Omitted if this token has never authenticated a request yet.
-
-    APITokenCreateRequest:
-      type: object
-      required: [label, expiresAt]
-      properties:
-        label:
-          type: string
-          maxLength: 100
-        expiresAt:
-          type: string
-          format: date-time
-          description: |
-            Must be in the future and no more than 366 days out (matching
-            GitHub's own fine-grained-token maximum) — the
-            Settings UI offers 7/30/60/90-day presets (30 pre-selected)
-            or a custom date within that same cap, never an option for
-            no expiration at all.
-
-    APITokenCreateResponse:
-      type: object
-      description: |
-        The one and only response that ever carries the raw token value
-        — shown to the user once, at creation time; only its hash is
-        stored, so it can't be recovered from here again. Losing it
-        means generating a new one.
-      required: [id, label, createdAt, expiresAt, token]
-      properties:
-        id:
-          type: string
-        label:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        expiresAt:
-          type: string
-          format: date-time
-        token:
-          type: string
-          description: "The raw Bearer credential: `Authorization: Bearer <token>`."
-
     WebhookEnsureRequest:
       type: object
       required: [forge, fullName]
@@ -8006,7 +6026,6 @@ components:
           type: string
           maxLength: 255
           description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
-
     RepoIgnoreRequest:
       type: object
       required: [forge, fullName, prs, issues]
@@ -8028,7 +6047,6 @@ components:
         issues:
           type: boolean
           description: Whether to ignore this repo's issues.
-
     AutoMergeStatus:
       type: object
       required: [state, message]
@@ -8075,7 +6093,6 @@ components:
             Plain words, safe to show a person. A sentence that would name the
             forge says "the forge" instead, and the page puts the forge's
             label (`ForgeCapabilities.label`) in its place.
-
     AutoMergedPullRequest:
       type: object
       required: [forge, fullName, number, mergedAt, message]
@@ -8092,7 +6109,6 @@ components:
         message:
           type: string
           description: 'Ready to show: "Auto-merged owner/repo#N after checks passed".'
-
     PullRequestActionRequest:
       type: object
       required: [forge, fullName, number]
@@ -8108,7 +6124,6 @@ components:
           type: integer
           maximum: 2147483647
           description: Matching a PullRequest.number from GET /api/v1/dashboard.
-
     PullRequestMergeRequest:
       description: Which pull request to merge, and whether to delete its source branch afterwards.
       allOf:
@@ -8127,7 +6142,6 @@ components:
                 the head is a different commit, nothing is merged and the
                 answer is 409 `head_moved`. Left out or empty, the current
                 head is merged.
-
     PullRequestMergeResult:
       type: object
       required: [branchDeletion]
@@ -8135,7 +6149,6 @@ components:
       properties:
         branchDeletion:
           $ref: "#/components/schemas/BranchDeletion"
-
     BranchDeletion:
       type: object
       required: [outcome]
@@ -8162,7 +6175,6 @@ components:
             deleting it would strand that pull request. `unsupported`: the
             forge's client can't delete branches. Absent unless `outcome`
             is `skipped`.
-
     IssueActionRequest:
       type: object
       required: [forge, fullName, number]
@@ -8178,7 +6190,6 @@ components:
           type: integer
           maximum: 2147483647
           description: Matching an Issue.number from GET /api/v1/dashboard.
-
     IssueCloseRequest:
       type: object
       required: [forge, fullName, number]
@@ -8201,7 +6212,6 @@ components:
           description: |
             Why the issue is closing. Optional, and only for an issue whose
             details say `closeReasonSupported`.
-
     IssueCommentRequest:
       type: object
       required: [forge, fullName, number, body]
@@ -8222,7 +6232,6 @@ components:
           minLength: 1
           maxLength: 65536
           description: The comment, as Markdown. Blank text is refused.
-
     MainBranchRerunRequest:
       type: object
       required: [forge, fullName]
@@ -8234,7 +6243,6 @@ components:
           type: string
           maxLength: 255
           description: '"owner/repo", matching a MainBranch.fullName from GET /api/v1/main-branches.'
-
     PullRequestHideRequest:
       type: object
       required: [forge, fullName, number]
@@ -8258,7 +6266,6 @@ components:
           minimum: 1
           maximum: 365
           description: Hide for this many days, then show it again on its own.
-
     PullRequestBotRebaseRequest:
       type: object
       required: [forge, fullName, number, action]
@@ -8279,7 +6286,6 @@ components:
           maxLength: 8
           enum: [rebase, recreate]
           description: What to ask the bot for. `recreate` is Dependabot's alone; Renovate answers `unsupported`.
-
     PullRequestBotCancelRequest:
       type: object
       required: [forge, fullName, number]
@@ -8295,12 +6301,10 @@ components:
           type: integer
           maximum: 2147483647
           description: Matching a PullRequest.number from GET /api/v1/dashboard.
-
     Forge:
       type: string
       maxLength: 7
       enum: [github, forgejo]
-
     CIStatus:
       type: string
       enum: [success, failure, pending, cancelled, none]
@@ -8323,7 +6327,6 @@ components:
         `cancelled` is not failing (the failing filter and the failed counts
         leave it out) and not a pass (merge rules that want a pass still
         wait).
-
     CheckCounts:
       type: object
       required: [passed, running, waiting, failed, skipped, unknown]
@@ -8470,7 +6473,6 @@ components:
             the counts still add up. Only Forgejo pull requests set it. Absent
             when none are. A newer field, so a client treats a missing one as
             0.
-
     CheckLogAvailability:
       type: string
       enum: [available, unavailable, unknown]
@@ -8482,7 +6484,6 @@ components:
         the job finishes. "unknown" is the server not knowing, and must never
         be shown as "unavailable". A newer field, so a client treats a missing
         one as "unknown".
-
     CheckStatus:
       type: string
       enum: [queued, in_progress, completed, waiting, unknown]
@@ -8500,7 +6501,6 @@ components:
         that finishes as `action_required` is the other shape of the same
         wait: it is "completed" with that conclusion. The page treats the
         two alike.
-
     CheckConclusion:
       type: string
       examples: [success, failure, cancelled, skipped, timed_out, neutral]
@@ -8523,7 +6523,6 @@ components:
         `action_required` means the job needs someone's approval, and `url`
         is where to give it. The page shows it as waiting for approval,
         the same as a held run whose `status` is "waiting".
-
     Check:
       type: object
       required: [name, status, url]
@@ -8686,7 +6685,6 @@ components:
             head commit has reported: no job, no status. It is not a job. Its
             `status` is "queued", `url` is empty, `required` is true, and it is
             in none of a pull request's counts. Absent otherwise. GitHub only.
-
     CheckLog:
       type: object
       required: [text, truncated]
@@ -8698,7 +6696,6 @@ components:
         truncated:
           type: boolean
           description: True when the start of the output was cut to fit the size cap.
-
     IssueRelation:
       type: string
       enum: [closes, refs, mentions]
@@ -8708,7 +6705,6 @@ components:
         so it works on an issue that stays open) or `mentions` (the issue is named
         in passing). A pull request holds an issue under one relation, closes
         first.
-
     IssueState:
       type: string
       enum: [open, closed, unknown]
@@ -8718,7 +6714,6 @@ components:
         the data already fetched, and an extra call per pull request is not
         made). It is its own value: a client draws it as neither open nor
         closed.
-
     ClosingIssue:
       type: object
       required: [repo, number, url, pageUrl, relation, state]
@@ -8756,7 +6751,6 @@ components:
             on hover. Left out when the dashboard does not hold the issue
             (closed, in a repo it does not track), and a client then words
             the pill without it. Text, never markup.
-
     MentionedIssue:
       type: object
       required: [repo, number, url, pageUrl, tracked, relation, state]
@@ -8800,7 +6794,6 @@ components:
             a client can show it on hover. Left out when the dashboard does
             not hold it, and a client then words the pill without it. Text,
             never markup.
-
     LinkedPullRequest:
       type: object
       required:
@@ -8873,7 +6866,6 @@ components:
             is held for approval, and when the forge does not say which waits
             are queued. `ci` is unchanged beside it. Always sent; a client that
             may talk to an older server reads a missing one as false.
-
     Person:
       type: object
       required: [login, avatarUrl, url]
@@ -8887,7 +6879,6 @@ components:
         url:
           type: string
           description: The person's profile page on the forge, built by the server from the web address of an item the board already holds for that forge. Empty when the board holds none yet, so a client shows the name alone.
-
     Reaction:
       type: object
       required: [count, logins]
@@ -8902,7 +6893,6 @@ components:
           items:
             type: string
           description: The first few of them, at most 10. `count` is the full number.
-
     Reactions:
       type: object
       required: [thumbsUp, thumbsDown]
@@ -8912,7 +6902,6 @@ components:
           $ref: "#/components/schemas/Reaction"
         thumbsDown:
           $ref: "#/components/schemas/Reaction"
-
     DetailsBody:
       type: object
       required: [text, format, truncated, edited, reactions]
@@ -8935,7 +6924,6 @@ components:
           description: True when the forge says the text was edited after it was posted.
         reactions:
           $ref: "#/components/schemas/Reactions"
-
     DetailsComment:
       type: object
       required:
@@ -8981,7 +6969,6 @@ components:
           type: boolean
         reactions:
           $ref: "#/components/schemas/Reactions"
-
     MilestoneIssues:
       type: object
       required:
@@ -9114,7 +7101,6 @@ components:
           description: |
             The milestone's issue list on the forge, for the issues this page
             doesn't hold. Null when nothing is cut off.
-
     MilestoneIssue:
       type: object
       required:
@@ -9209,7 +7195,6 @@ components:
             that are still open. A pull request is listed once, under the
             first relation that fits: `closes`, then `references`, then
             `mentions`, the same as the overview row.
-
     MilestoneIssueLink:
       type: object
       required: [key, relation]
@@ -9229,7 +7214,6 @@ components:
             to or See in the title or description. `mentions`: any other
             mention in the title or description. Both of the last two are read
             from text on both forges.
-
     MilestoneIssueClosedBy:
       type: object
       required: [repo, number, url]
@@ -9244,7 +7228,6 @@ components:
           type: string
           format: uri
           description: The pull request on its forge.
-
     DetailsStale:
       type: object
       required: [reason]
@@ -9261,7 +7244,6 @@ components:
           type: string
           format: date-time
           description: When a spent rate limit lifts. Absent where the forge didn't say.
-
     PullRequestChecks:
       type: object
       required: [checks]
@@ -9274,7 +7256,6 @@ components:
           type: string
           format: date-time
           description: When the read these checks come from began. Always set by this endpoint.
-
     MergeFacts:
       type: object
       required:
@@ -9397,7 +7378,6 @@ components:
             release-please pull request's description is its changelog). Null
             for any other pull request, and for a release pull request this
             app can't identify. Never an empty string.
-
     ReleaseDetails:
       type: object
       required: [tag, name, url, publishedAt, notes]
@@ -9424,7 +7404,6 @@ components:
           description: When it was published, RFC 3339. Always set, since a release with no publish date is a 404 instead.
         notes:
           $ref: "#/components/schemas/DetailsBody"
-
     IssueDetails:
       type: object
       required:
@@ -9526,7 +7505,6 @@ components:
             the outgoing entries out without failing the read. A closing
             keyword counts as `closes` only in a pull request, and the base
             branch isn't checked; in an issue it is a `mentions`.
-
     ItemReference:
       type: object
       required:
@@ -9594,7 +7572,6 @@ components:
             `incoming` entry the referring item's own description is read for
             a `Refs`, `Related to`, `See` or `Part of` on the asked-for item; a `closes`
             the forge reports is kept.
-
     IssuePullRequest:
       type: object
       required:
@@ -9639,251 +7616,6 @@ components:
             tell where the forge's web UI lives (the board holds no item of
             that forge yet): unknown, never a guess. A client then keeps the
             address it already has.
-
-    CheckSubject:
-      type: object
-      required: [kind, forge, fullName]
-      properties:
-        kind:
-          type: string
-          maxLength: 16
-          enum: [pull_request, main_branch]
-        forge:
-          type: string
-          maxLength: 32
-        fullName:
-          type: string
-          maxLength: 256
-          description: The repository, as `owner/repo`.
-        number:
-          type: integer
-          maximum: 2147483647
-          description: The pull request number. Required for `pull_request`.
-
-    SubjectEvent:
-      type: object
-      description: |
-        The `data` of a `subject` event on the dashboard stream: one pull
-        request, issue or main branch as GET /api/v1/dashboard lists it, or
-        the news that it is no longer listed. A later event for the same
-        subject replaces the earlier one. A subject is named by `kind`,
-        `forge`, `repo` and `number` (a main branch by `branch` instead).
-      required: [kind, forge, repo, removed]
-      properties:
-        kind:
-          type: string
-          enum: [pullRequest, issue, mainBranch]
-        forge:
-          type: string
-        repo:
-          type: string
-          description: The repository, as `owner/repo`.
-        number:
-          type: integer
-          description: The pull request or issue number. Absent for a main branch.
-        branch:
-          type: string
-          description: The branch name. Present for a main branch only.
-        removed:
-          type: boolean
-          description: |
-            True when the subject is no longer in the list this connection
-            would get from GET /api/v1/dashboard, because it was closed,
-            merged or deleted, or because it stopped matching `includeDrafts`
-            or `includeHidden` or the user's settings. The data fields are
-            then absent.
-        pullRequest:
-          $ref: "#/components/schemas/PullRequest"
-        issue:
-          $ref: "#/components/schemas/Issue"
-        mainBranch:
-          $ref: "#/components/schemas/MainBranch"
-
-    BoardFacts:
-      type: object
-      description: |
-        The `data` of a `board` event on the dashboard stream: every field of
-        GET /api/v1/dashboard that belongs to no single pull request, issue
-        or main branch. It carries the whole set each time, and a client
-        replaces what it holds.
-      required:
-        [
-          generatedAt,
-          forges,
-          firstRefreshDone,
-          openIssueCount,
-          settingsHiddenIssueCount,
-          hideDependencyDashboard,
-          ignoredTitlesSet,
-          navCounts,
-          countsByKind,
-          repos,
-          hiddenDrafts,
-          hiddenDraftsByPage,
-          hiddenDraftsByKind,
-          hiddenPullRequests,
-          autoMerged,
-          queuedActions,
-          readIntervalSeconds,
-          recentlyStarted,
-        ]
-      properties:
-        generatedAt:
-          $ref: "#/components/schemas/Dashboard/properties/generatedAt"
-        forges:
-          $ref: "#/components/schemas/Dashboard/properties/forges"
-        sharedFailure:
-          $ref: "#/components/schemas/SharedFailure"
-        firstRefreshDone:
-          $ref: "#/components/schemas/Dashboard/properties/firstRefreshDone"
-        openIssueCount:
-          $ref: "#/components/schemas/Dashboard/properties/openIssueCount"
-        settingsHiddenIssueCount:
-          $ref: "#/components/schemas/Dashboard/properties/settingsHiddenIssueCount"
-        hideDependencyDashboard:
-          $ref: "#/components/schemas/Dashboard/properties/hideDependencyDashboard"
-        ignoredTitlesSet:
-          $ref: "#/components/schemas/Dashboard/properties/ignoredTitlesSet"
-        navCounts:
-          $ref: "#/components/schemas/NavCounts"
-        countsByKind:
-          $ref: "#/components/schemas/CountsByKind"
-        repos:
-          $ref: "#/components/schemas/Dashboard/properties/repos"
-        webhookOriginProblem:
-          $ref: "#/components/schemas/Dashboard/properties/webhookOriginProblem"
-        hiddenDrafts:
-          $ref: "#/components/schemas/Dashboard/properties/hiddenDrafts"
-        hiddenDraftsByPage:
-          $ref: "#/components/schemas/HiddenDraftCounts"
-        hiddenDraftsByKind:
-          $ref: "#/components/schemas/HiddenDraftsByKind"
-        hiddenPullRequests:
-          $ref: "#/components/schemas/Dashboard/properties/hiddenPullRequests"
-        autoMerged:
-          $ref: "#/components/schemas/Dashboard/properties/autoMerged"
-        queuedActions:
-          $ref: "#/components/schemas/Dashboard/properties/queuedActions"
-        readIntervalSeconds:
-          $ref: "#/components/schemas/Dashboard/properties/readIntervalSeconds"
-        recentlyStarted:
-          $ref: "#/components/schemas/Dashboard/properties/recentlyStarted"
-
-    StreamWatchRequest:
-      type: object
-      required: [streamId, subjects]
-      properties:
-        streamId:
-          type: string
-          maxLength: 128
-          description: The `sid` the stream was opened with.
-        subjects:
-          type: array
-          maxItems: 8
-          items:
-            $ref: "#/components/schemas/CheckSubject"
-        refresh:
-          type: boolean
-          description: |
-            List every subject again, including the ones already watched.
-            A client sends it after an action that changes the jobs.
-
-    RestartingEvent:
-      description: |
-        The `data` of a `restarting` event on the dashboard stream. The
-        server sends it once to every open stream when it starts shutting
-        down, just before it closes the connection. A client that doesn't
-        know the event can ignore it.
-      type: object
-      required: [restarting]
-      properties:
-        restarting:
-          type: boolean
-          enum: [true]
-
-    RunEvent:
-      description: |
-        The `data` of a `run` event on the dashboard stream: the jobs of
-        one workflow run attempt of one subject, or one check that belongs
-        to no run. A later event with the same `key` replaces the earlier
-        one. An event with no `key` and no `checks` says the subject has
-        none. An event with `error` set stands in for the whole listing.
-      allOf:
-        - $ref: "#/components/schemas/CheckSubject"
-        - type: object
-          properties:
-            key:
-              type: string
-              description: |
-                Names the unit this event replaces: `run/<runId>/<attempt>`
-                for a run attempt, `job/<url>|<name>` for a check with no
-                run. Absent when the subject has no checks or on an error.
-            runId:
-              type: integer
-              format: int64
-              description: Absent for a check with no run.
-            runAttempt:
-              type: integer
-              format: int64
-              description: |
-                Absent when the check has no run or the forge doesn't
-                number attempts.
-            status:
-              allOf:
-                - $ref: "#/components/schemas/CheckStatus"
-              description: |
-                How far the run attempt itself has got, as the forge reports
-                it. Forgejo's own status words fold onto the four values
-                (running is `in_progress`; waiting, blocked and unknown are
-                `queued`); a GitHub status other than these four (requested,
-                pending) is `queued`. Absent for a check with no run (a
-                legacy commit status, a third-party check run, a GitHub
-                check run whose run the forge's lists don't hold) and for a
-                run the forge gave no status.
-            conclusion:
-              allOf:
-                - $ref: "#/components/schemas/CheckConclusion"
-              description: |
-                How the run attempt ended, in the forge's own word, once its
-                `status` is "completed". It can differ from its jobs: a run
-                can fail while one of its jobs passed. Absent whenever
-                `status` is.
-            startedAt:
-              type: string
-              format: date-time
-              description: |
-                When the forge says the run attempt started. Absent until it
-                has, and when the forge doesn't say.
-            completedAt:
-              type: string
-              format: date-time
-              description: |
-                When the forge says the run attempt finished. Absent until it
-                has. GitHub gives no finish time for a run, so it is always
-                absent there; the page can take the latest job's
-                `completedAt`.
-            checks:
-              type: array
-              items:
-                $ref: "#/components/schemas/Check"
-              description: Absent when `gone` or `error` is set.
-            gone:
-              type: boolean
-              description: |
-                The unit named by `key` is no longer listed; drop it.
-            final:
-              type: boolean
-              description: |
-                Set on the last event of a listing, so a client can draw
-                once the whole listing has arrived.
-            error:
-              type: string
-            code:
-              type: string
-              description: |
-                Goes with `error`, with the values `Error.code` has. Absent
-                for most failures.
-
     MergeStatus:
       type: string
       enum: [mergeable, conflicting, blocked, checking, unstable, unknown]
@@ -9905,7 +7637,6 @@ components:
         running. Merge stays available.
         "unknown" covers both a forge that hasn't determined this yet and
         this service being unable to determine it.
-
     ClosedIssues:
       type: object
       required: [windowDays, filling, items]
@@ -10040,7 +7771,6 @@ components:
             exactly as the forge reports it.
           pattern: "^[0-9a-fA-F]{6}$"
           examples: [d73a4a]
-
     ForgeErrorKind:
       type: string
       enum:
@@ -10067,7 +7797,6 @@ components:
         and had no usable token, so the person has to sign in again.
         "unknown" covers a signal this service doesn't recognize, rather than
         a guessed-at specific cause.
-
     ForgeHealth:
       type: object
       required: [forge, reachable, repoCount, capabilities]
@@ -10198,9 +7927,7 @@ components:
         error:
           type: string
           description: >-
-            A human-readable explanation of the last failure, if reachable is
-            false. Mapped from errorKind, not the raw underlying error text.
-            Omitted when reachable.
+            A human-readable explanation of the last failure, if reachable is false. Mapped from errorKind, not the raw underlying error text. Omitted when reachable.
         errorKind:
           $ref: "#/components/schemas/ForgeErrorKind"
         upstreamStatus:
@@ -10208,23 +7935,12 @@ components:
           minimum: 500
           maximum: 599
           description: >-
-            The 5xx status the forge answered with, set only when errorKind
-            is upstream_error. The forge is not shown as down until
-            three fetches in a row have failed, whatever the cause, with the
-            latest a 5xx, a timeout, a reset or a host resource fault; one
-            failure among healthy ones changes nothing.
+            The 5xx status the forge answered with, set only when errorKind is upstream_error. The forge is not shown as down until three fetches in a row have failed, whatever the cause, with the latest a 5xx, a timeout, a reset or a host resource fault; one failure among healthy ones changes nothing.
         failure:
           allOf:
             - $ref: "#/components/schemas/ForgeFailure"
           description: >-
-            How the last refresh that asked or missed this forge failed.
-            Present from the first such failure, including while the rows are
-            still held and `reachable` is true. The next full read that answers
-            removes it. A webhook refresh doesn't, since it says nothing about
-            the full refresh, so it can be present on a forge that reads as
-            reachable again. A refresh a person asked for that is still waiting,
-            and a pass that doesn't ask the forge to save its rate limit, leave
-            it as it was. Omitted otherwise.
+            How the last refresh that asked or missed this forge failed. Present from the first such failure, including while the rows are still held and `reachable` is true. The next full read that answers removes it. A webhook refresh doesn't, since it says nothing about the full refresh, so it can be present on a forge that reads as reachable again. A refresh a person asked for that is still waiting, and a pass that doesn't ask the forge to save its rate limit, leave it as it was. Omitted otherwise.
         repoCount:
           type: integer
           minimum: 0
@@ -10234,9 +7950,7 @@ components:
           items:
             $ref: "#/components/schemas/RateLimitBudget"
           description: >-
-            The request budgets this forge reported on the last refresh, each
-            named, so the page shows one entry per budget without knowing which
-            forge has which. Omitted when none was reported.
+            The request budgets this forge reported on the last refresh, each named, so the page shows one entry per budget without knowing which forge has which. Omitted when none was reported.
         blocks:
           type: array
           items:
@@ -10252,43 +7966,22 @@ components:
                 type: string
                 description: Plain words, safe to show a person.
           description: >-
-            What this forge's credential can't do, whether or not a pull
-            request is on the board. `dependabot_unavailable` is listed when a
-            "@dependabot" comment sent through the credential would be refused
-            (a GitHub App with no personal access token saved), with the same
-            `message` as the block on a Dependabot pull request's `bot_rebase`
-            and `bot_recreate`. Each host carries its own, and it reflects
-            the credential, not whether the forge answered. Omitted when
-            there is none.
+            What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
         providerStatus:
           allOf:
             - $ref: "#/components/schemas/ProviderStatus"
           description: >-
-            What the forge's own status page reports, set only for GitHub, only
-            while it is unreachable (reachable is false, errorKind
-            unreachable, upstream_error or unknown), and only when the page
-            names an incident or a degraded component the dashboard uses (API
-            Requests, Pull Requests, Actions or Webhooks). The page is read
-            only after a failed call, at most once a minute, with a request
-            that carries nothing about the user. Omitted when the page reports
-            nothing there, when it can't be read, and for Forgejo, which has no
-            such page. A client says "GitHub reports an incident" and leaves
-            the cause of a failure with no incident to the forge's own error.
+            What the forge's own status page reports, set only for GitHub, only while it is unreachable (reachable is false, errorKind unreachable, upstream_error or unknown), and only when the page names an incident or a degraded component the dashboard uses (API Requests, Pull Requests, Actions or Webhooks). The page is read only after a failed call, at most once a minute, with a request that carries nothing about the user. Omitted when the page reports nothing there, when it can't be read, and for Forgejo, which has no such page. A client says "GitHub reports an incident" and leaves the cause of a failure with no incident to the forge's own error.
         failedInstallations:
           type: array
           items:
             $ref: "#/components/schemas/FailedInstallation"
           description: >-
-            The GitHub App installations that did not answer this refresh while
-            the forge itself did (reachable is true). Each one's pull requests
-            and issues keep the last rows read, and the other installations
-            load as usual. Set only for GitHub, and only when more than one
-            installation is read. Omitted when every installation answered.
+            The GitHub App installations that did not answer this refresh while the forge itself did (reachable is true). Each one's pull requests and issues keep the last rows read, and the other installations load as usual. Set only for GitHub, and only when more than one installation is read. Omitted when every installation answered.
         capabilities:
           $ref: "#/components/schemas/ForgeCapabilities"
         actionLock:
           $ref: "#/components/schemas/ActionLock"
-
     ActionLock:
       type: object
       required: [scope, code, actions]
@@ -10338,12 +8031,10 @@ components:
           description: |
             Only with `rate_limited`: the first reset among the spent budgets,
             when something unlocks.
-
     ForgeFailure:
       type: object
       description: >-
-        The facts about a forge's last failed or missed refresh. What kind of
-        error it was is ForgeHealth.errorKind, once the forge is shown as down.
+        The facts about a forge's last failed or missed refresh. What kind of error it was is ForgeHealth.errorKind, once the forge is shown as down.
       required: [path, at, consecutive, request]
       properties:
         path:
@@ -10362,17 +8053,12 @@ components:
           type: integer
           minimum: 1
           description: >-
-            How many refreshes in a row have failed or missed, this one
-            included. It starts again after a full read that answers. A restart
-            or a change of settings rebuilds the aggregator, which clears both
-            the count and `failure` until the next failed refresh.
+            How many refreshes in a row have failed or missed, this one included. It starts again after a full read that answers. A restart or a change of settings rebuilds the aggregator, which clears both the count and `failure` until the next failed refresh.
         lastReadAt:
           type: string
           format: date-time
           description: >-
-            About when the forge's rows were last read before this failure,
-            worked out as `staleSince` is, with the same limits. Omitted for a
-            forge never read.
+            About when the forge's rows were last read before this failure, worked out as `staleSince` is, with the same limits. Omitted for a forge never read.
         request:
           type: string
           enum: [listing, querying, refresh]
@@ -10394,26 +8080,20 @@ components:
             pass, and when none of these can be told. It is a class read from
             the transport error, never the error's text, so it carries no
             address or URL.
-
     SharedFailure:
       type: object
       description: >-
-        What every forge failing together says about where the fault is
-        (Dashboard.sharedFailure). Facts only, read from each forge's
-        `failure` and never from error text.
+        What every forge failing together says about where the fault is (Dashboard.sharedFailure). Facts only, read from each forge's `failure` and never from error text.
       required: [looksLocal, signals]
       properties:
         looksLocal:
           type: boolean
           description: >-
-            True only when every forge's failure carries a signal, so the cause
-            looks like this server's side. It says "looks", not "is": a shared
-            timeout can still be a network path outside the host.
+            True only when every forge's failure carries a signal, so the cause looks like this server's side. It says "looks", not "is": a shared timeout can still be a network path outside the host.
         signals:
           type: array
           description: >-
-            The distinct signals across the forges, in the order listed in the
-            items. Empty when no forge's failure carries one.
+            The distinct signals across the forges, in the order listed in the items. Empty when no forge's failure carries one.
           items:
             type: string
             enum: [deadline, timeout, dns, resources]
@@ -10422,7 +8102,6 @@ components:
               forge did not answer in the scheduled time or was not asked
               because an earlier read was still running. "timeout", "dns" and
               "resources": the forge's `failure.fault`.
-
     FailedInstallation:
       type: object
       description: One GitHub App installation that did not answer a refresh.
@@ -10435,17 +8114,13 @@ components:
         account:
           type: string
           description: >-
-            The account or org the App is installed on. Omitted when it was
-            never recorded.
+            The account or org the App is installed on. Omitted when it was never recorded.
         errorKind:
           $ref: "#/components/schemas/ForgeErrorKind"
-
     ForgeCapabilities:
       type: object
       description: >-
-        What one forge can do, as facts a client reads instead of testing the
-        forge's name. A forge this service learns to talk to is one more set of
-        values here, so a client that reads these needs no change for it.
+        What one forge can do, as facts a client reads instead of testing the forge's name. A forge this service learns to talk to is one more set of values here, so a client that reads these needs no change for it.
       required:
         - autoMergeManager
         - advisorySource
@@ -10460,38 +8135,19 @@ components:
           type: string
           x-extensible-enum: ["app", "forge", "unknown"]
           description: >-
-            Who manages auto-merge on this forge, for wording that has no pull
-            request at hand (the group callout, the Settings cards). `app`
-            means this app stores the intent and merges the pull request
-            itself. `forge` means the forge's own auto-merge does it. `unknown`
-            says the server has no answer for this forge, which is not the
-            same as `forge`: a client keeps cautious wording, never says
-            auto-merge is unavailable, and doesn't guess from the forge's
-            identifier. A client treats a value it doesn't know like
-            `unknown`. For one pull request, read its `autoMergeManager`.
+            Who manages auto-merge on this forge, for wording that has no pull request at hand (the group callout, the Settings cards). `app` means this app stores the intent and merges the pull request itself. `forge` means the forge's own auto-merge does it. `unknown` says the server has no answer for this forge, which is not the same as `forge`: a client keeps cautious wording, never says auto-merge is unavailable, and doesn't guess from the forge's identifier. A client treats a value it doesn't know like `unknown`. For one pull request, read its `autoMergeManager`.
         advisorySource:
           type: string
           description: >-
-            Where the repository advisories come from. Open-ended, so a new
-            source is not a breaking change; today `dependabot` and `osv`. A
-            client keys its advisory wording (notice text, unreadable reasons)
-            by this value, not by the forge's name, and says something neutral
-            for a source it has no words for.
+            Where the repository advisories come from. Open-ended, so a new source is not a breaking change; today `dependabot` and `osv`. A client keys its advisory wording (notice text, unreadable reasons) by this value, not by the forge's name, and says something neutral for a source it has no words for.
         advisorySourceLabel:
           type: string
           description: >-
-            The advisory source's name as a person reads it, such as
-            `Dependabot` or `OSV`. A client names the source with it and needs
-            no change for a new one. Empty when the server does not know the
-            forge, which says nothing about its advisories: a client shows no
-            source name and never reads it as no advisories.
+            The advisory source's name as a person reads it, such as `Dependabot` or `OSV`. A client names the source with it and needs no change for a new one. Empty when the server does not know the forge, which says nothing about its advisories: a client shows no source name and never reads it as no advisories.
         advisoryUnknownNeedsReason:
           type: boolean
           description: >-
-            True when an `unknown` advisory answer is worth showing only if the
-            row names a reason. Without one it usually means a repository with
-            nothing to check. False when every `unknown` answer is a failure to
-            read.
+            True when an `unknown` advisory answer is worth showing only if the row names a reason. Without one it usually means a repository with nothing to check. False when every `unknown` answer is a failure to read.
         statusPageUrl:
           type: string
           description: >-
@@ -10502,34 +8158,16 @@ components:
         shortLabel:
           type: string
           description: >-
-            The forge's abbreviation for a tight header, such as `GH`. Empty
-            when the server does not know the forge: a client then shows
-            `label` and never derives an abbreviation from the forge's
-            identifier. Optional so a client written before it still reads the
-            object; the server always sends it.
+            The forge's abbreviation for a tight header, such as `GH`. Empty when the server does not know the forge: a client then shows `label` and never derives an abbreviation from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it.
         brandMark:
           type: [string, "null"]
           description: >-
-            Which logo the forge has, as a stable slug. Open-ended, so a new
-            mark is not a breaking change; today `github` and `forgejo`. A
-            client draws the mark it has for the slug and shows none for a
-            slug it doesn't know. Null when the forge has no known mark. It is
-            a different fact from the forge's name, so a client keys its logo
-            by this value, not by the forge's id or `label`.
+            Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`.
         badgeTone:
           type: string
           enum: [slate, orange, none, unknown]
           description: >-
-            The tone the forge's badge takes, from a short fixed set. `slate`
-            and `orange` are two tones that pass the 4.5:1 contrast floor in
-            light and dark, each with its own text and background colour in
-            the client's palette. `none` says the forge takes no tone, so its
-            badge is neutral and still names the forge. `unknown` says the
-            server has no answer for this forge, which is not the same as
-            `none`; a client treats it like `none` and does not guess from the
-            forge's identifier. A later release may add a tone, and a client
-            that doesn't know one shows the neutral badge.
-
+            The tone the forge's badge takes, from a short fixed set. `slate` and `orange` are two tones that pass the 4.5:1 contrast floor in light and dark, each with its own text and background colour in the client's palette. `none` says the forge takes no tone, so its badge is neutral and still names the forge. `unknown` says the server has no answer for this forge, which is not the same as `none`; a client treats it like `none` and does not guess from the forge's identifier. A later release may add a tone, and a client that doesn't know one shows the neutral badge.
     ProviderStatus:
       type: object
       required: [indicator]
@@ -10538,23 +8176,18 @@ components:
           type: string
           enum: [none, minor, major, critical]
           description: >-
-            The status page's overall level. It covers every GitHub component,
-            including ones the dashboard doesn't use, so read incidents and
-            components for what concerns this service. A word the page sends
-            that isn't listed here is reported as `minor`.
+            The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service. A word the page sends that isn't listed here is reported as `minor`.
         components:
           type: array
           items:
             type: string
           description: >-
-            The affected components the dashboard uses, as the page names them
-            ("Pull Requests").
+            The affected components the dashboard uses, as the page names them ("Pull Requests").
         incidents:
           type: array
           items:
             type: string
           description: Titles of the open incidents on those components.
-
     WebhookFactStats:
       type: object
       required: [since, comparisons]
@@ -10563,16 +8196,13 @@ components:
           type: string
           format: date-time
           description: >-
-            When the oldest count reported began, or when the server started if
-            there is none.
+            When the oldest count reported began, or when the server started if there is none.
         comparisons:
           type: array
           description: >-
-            One row per forge and kind that has been compared, ordered by forge
-            and kind.
+            One row per forge and kind that has been compared, ordered by forge and kind.
           items:
             $ref: "#/components/schemas/WebhookFactComparison"
-
     WebhookFactComparison:
       type: object
       required: [forge, kind, agreed, differed, differedFields]
@@ -10583,12 +8213,7 @@ components:
           type: string
           maxLength: 32
           description: >-
-            The kind of fact. Open-ended, so a new kind is not a breaking
-            change; today `check`, `push`, `review`, `comment`, `issueComment`,
-            `release`, `releaseRemoved`, `advisory`, `branchRule`,
-            `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`,
-            `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`,
-            `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
+            The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
         agreed:
           type: integer
           minimum: 0
@@ -10603,7 +8228,6 @@ components:
             The fields that differed, ordered by name. Empty when none did.
           items:
             $ref: "#/components/schemas/WebhookFactFieldDifference"
-
     WebhookFactFieldDifference:
       type: object
       required: [field, differed]
@@ -10612,14 +8236,11 @@ components:
           type: string
           maxLength: 32
           description: >-
-            What was compared. Open-ended; today `commit`, `release`,
-            `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`,
-            `verdict`, `lastCommentAt`, `updatedAt`, `status` and `conclusion`.
+            What was compared. Open-ended; today `commit`, `release`, `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`, `verdict`, `lastCommentAt`, `updatedAt`, `status` and `conclusion`.
         differed:
           type: integer
           minimum: 1
           description: How many comparisons of it differed.
-
     ForgeApiStats:
       type: object
       required: [since, buckets, budgets]
@@ -10631,8 +8252,7 @@ components:
         buckets:
           type: array
           description: >-
-            One row per forge, credential, kind and repository that made a
-            request, ordered by forge, credential, kind and repo.
+            One row per forge, credential, kind and repository that made a request, ordered by forge, credential, kind and repo.
           items:
             $ref: "#/components/schemas/ForgeApiBucket"
         budgets:
@@ -10640,7 +8260,6 @@ components:
           description: The rate limits each forge last reported, one row per forge.
           items:
             $ref: "#/components/schemas/ForgeApiBudget"
-
     ForgeApiBucket:
       type: object
       required:
@@ -10652,23 +8271,17 @@ components:
           type: string
           maxLength: 80
           description: >-
-            The credential the requests were made with, as a label with no
-            secret and no user id.
+            The credential the requests were made with, as a label with no secret and no user id.
         kind:
           type: string
           maxLength: 32
           description: >-
-            Why the requests were made. Open-ended, so a new kind is not a
-            breaking change; today `full`, `scoped_webhook`, `ci_poll`,
-            `auto_merge_poll`, `details`, `hook_maintenance`, `advisories`,
-            `user_action` and `unknown`.
+            Why the requests were made. Open-ended, so a new kind is not a breaking change; today `full`, `scoped_webhook`, `ci_poll`, `auto_merge_poll`, `details`, `hook_maintenance`, `advisories`, `user_action` and `unknown`.
         repo:
           type: string
           maxLength: 200
           description: >-
-            The repository as `owner/name`, or empty when the request touched
-            no single repository. `other` collects the repositories past the
-            cap on how many are counted separately.
+            The repository as `owner/name`, or empty when the request touched no single repository. `other` collects the repositories past the cap on how many are counted separately.
         rest:
           type: integer
           minimum: 0
@@ -10685,7 +8298,6 @@ components:
           type: integer
           minimum: 0
           description: Requests answered `304 Not Modified`, which cost nothing.
-
     ForgeApiBudget:
       type: object
       required: [forge, rateLimits]
@@ -10695,18 +8307,14 @@ components:
         rateLimits:
           type: array
           description: >-
-            The forge's request budgets as last reported, one entry per
-            budget, named with the same tokens as `ForgeHealth.rateLimits`.
-            Empty when the forge has no readable budget; nothing is guessed.
+            The forge's request budgets as last reported, one entry per budget, named with the same tokens as `ForgeHealth.rateLimits`. Empty when the forge has no readable budget; nothing is guessed.
           items:
             $ref: "#/components/schemas/RateLimitBudget"
-
     PollCost:
       type: object
       required: [state]
       description: >-
-        What one refresh of a GraphQL budget costs, in points. `unknown` means
-        the backend has no cost for it yet, which is not a cost of zero.
+        What one refresh of a GraphQL budget costs, in points. `unknown` means the backend has no cost for it yet, which is not a cost of zero.
       properties:
         state:
           type: string
@@ -10716,13 +8324,11 @@ components:
           type: integer
           minimum: 1
           description: The points the most recent call was charged. Present only when `state` is `known`.
-
     RateLimitBudget:
       type: object
       required: [name, limit, remaining, resetsAt]
       description: >-
-        One named request budget of a forge. The name is an identifier the
-        page words, not display text.
+        One named request budget of a forge. The name is an identifier the page words, not display text.
       properties:
         name:
           type: string
@@ -10744,15 +8350,12 @@ components:
           type: string
           format: uri
           description: >-
-            The forge's published rules for this budget. Omitted when the
-            forge has none.
+            The forge's published rules for this budget. Omitted when the forge has none.
         pollCost:
           allOf:
             - $ref: "#/components/schemas/PollCost"
           description: >-
-            What one poll of this budget costs. Sent for the `graphql` budget
-            only; a `rest` request is one point and carries none.
-
+            What one poll of this budget costs. Sent for the `graphql` budget only; a `rest` request is one point and carries none.
     PullRequestMilestone:
       type: object
       description: |
@@ -10774,7 +8377,6 @@ components:
           description: |
             Closed issues in the milestone, pull requests left out. Absent
             while the count isn't known.
-
     PullRequest:
       type: object
       required:
@@ -11367,7 +8969,6 @@ components:
           description: |
             When a hide for a number of days ends. Absent for a pull request
             hidden until it is restored, and for one that isn't hidden.
-
         readyToMerge:
           type: boolean
           description: |
@@ -11417,7 +9018,6 @@ components:
             present.
         autoUpdate:
           $ref: "#/components/schemas/AutoUpdate"
-
     AutoUpdate:
       type: object
       required: [enabled, source, unavailable]
@@ -11455,7 +9055,6 @@ components:
             Why the branch is still behind: the last automatic update was
             refused or failed. Absent when none did, or when nothing is going
             to try again.
-
     AutoUpdateFailure:
       type: object
       required: [code, reason, failedAt, retryAt]
@@ -11485,7 +9084,6 @@ components:
           description: |
             The earliest the update is tried again, sooner if the pull request
             moves, or its base branch does after a conflict.
-
     AutoUpdateUnavailable:
       type: object
       required: [code, reason]
@@ -11496,7 +9094,6 @@ components:
         reason:
           type: string
           description: A sentence a client can show as it is.
-
     PullRequestAutoUpdateRequest:
       type: object
       required: [forge, fullName, number]
@@ -11521,7 +9118,6 @@ components:
             `true` to update this pull request automatically, `false` to
             leave it alone, whatever its repo says. `null` or absent
             returns it to its repo's setting.
-
     MergeStackJobRequest:
       type: object
       required: [forge, fullName, members]
@@ -11636,7 +9232,6 @@ components:
           type: integer
           maximum: 2147483647
           description: Matching a PullRequest.number from GET /api/v1/dashboard.
-
     QueuedAction:
       type: object
       required: [id, action, forge, fullName, number, status, runAt, createdAt]
@@ -11698,7 +9293,6 @@ components:
         message:
           type: string
           description: Only on `skipped` and `failed`. Plain words safe to show a person.
-
     BotRequest:
       type: object
       required: [bot, action, phase, requestedAt, expiresAt]
@@ -11749,7 +9343,6 @@ components:
           description: |
             The command comment on GitHub, once the server has found it.
             Absent before that, and for Renovate.
-
     UpdateRequest:
       type: object
       required: [phase, requestedAt, expiresAt]
@@ -11771,7 +9364,6 @@ components:
           description: |
             When the server stops waiting in the current phase: 5 minutes
             after the request while `queued`.
-
     StackPosition:
       type: object
       required: [position, size, id, members, state]
@@ -11833,7 +9425,6 @@ components:
             How many of the stack's pull requests merged. Best effort, as
             `total` is, and left out together with it. A client without them
             says how many are open.
-
     StackRef:
       type: object
       required: [number, url]
@@ -11843,7 +9434,6 @@ components:
         url:
           type: string
           format: uri
-
     CancelRunRequest:
       type: object
       required: [forge, fullName, runId]
@@ -11868,7 +9458,6 @@ components:
             one. The server reads it again with what the repository shows as
             running, even when it isn't shown as running yet. Left out when the
             cancel came from a default branch.
-
     AllowedAction:
       type: object
       required: [action]
@@ -12013,7 +9602,6 @@ components:
                 read. While the forge can't be asked every action is listed
                 blocked with this code, whatever reason the earlier answer
                 gave, and `message` is the same sentence a row's pills use.
-
     PullRequestStatus:
       type: object
       required: [code, message]
@@ -12078,7 +9666,6 @@ components:
             it is not offered. When set it is the entry marked
             `primary`. The reverse doesn't hold: a behind bot pull request
             that waits on checks has a primary rebase and no `action` here.
-
     ReviewState:
       type: object
       required: [decision, approvals, requestedReviewers]
@@ -12116,7 +9703,6 @@ components:
           type: integer
           minimum: 0
           description: Users and teams still asked to review.
-
     Issue:
       type: object
       required:
@@ -12223,7 +9809,6 @@ components:
         updatedAt:
           type: string
           format: date-time
-
     Milestone:
       type: object
       required: [number, title, state, dueOn, openCount, closedCount, url]
@@ -12266,7 +9851,6 @@ components:
           type: string
           format: uri
           description: The milestone's page on its forge.
-
     NavPullRequestCount:
       type: object
       required:
@@ -12356,7 +9940,6 @@ components:
             How many of them are in conflict with their base branch, whatever
             their CI. Not a part of `total`: it is the sum of the pull requests'
             `navConflict`.
-
     NavIssueCount:
       type: object
       required: [total]
@@ -12368,7 +9951,6 @@ components:
             How many open issues are real work, the same number as
             `openIssueCount`. Issues have no failing state, so there is no
             `failed`.
-
     CountsByKind:
       type: object
       description: |
@@ -12387,7 +9969,6 @@ components:
           $ref: "#/components/schemas/NavPullRequestCount"
         issues:
           $ref: "#/components/schemas/NavIssueCount"
-
     HiddenDraftsByKind:
       type: object
       description: |
@@ -12405,7 +9986,6 @@ components:
         release:
           type: integer
           minimum: 0
-
     NavCounts:
       type: object
       description: |
@@ -12434,7 +10014,6 @@ components:
           $ref: "#/components/schemas/NavPullRequestCount"
         bots:
           $ref: "#/components/schemas/NavPullRequestCount"
-
     HiddenDraftCounts:
       type: object
       required: [pullRequests, releases, bots]
@@ -12459,7 +10038,6 @@ components:
         bots:
           type: integer
           minimum: 0
-
     Dashboard:
       type: object
       required:
@@ -12627,11 +10205,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/SharedFailure"
           description: >-
-            Present only while every configured forge carries a `failure`, and
-            those failures were recorded within three minutes of each other. It
-            says whether that looks like this server's own fault (its network,
-            DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works.
-            The page words it; the server only reports the facts.
+            Present only while every configured forge carries a `failure`, and those failures were recorded within three minutes of each other. It says whether that looks like this server's own fault (its network, DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works. The page words it; the server only reports the facts.
         pullRequests:
           type: array
           items:
@@ -12654,7 +10228,6 @@ components:
             it once and not on each row. Present only while at least one repo
             has no hook and the credential could create one; absent when
             the origin is fine or there is nothing to create.
-
     MainBranchStatus:
       type: string
       enum:
@@ -12678,7 +10251,6 @@ components:
         the failing jobs itself, and draws this field only for a row with no
         `runs` or whose job list was cut short (`jobsTruncated`). A branch
         whose only trouble is a cancelled run reads as cancelled in both.
-
     MainBranchCommit:
       type: object
       required: [sha, subject, author, committedAt]
@@ -12705,7 +10277,6 @@ components:
           type: [string, "null"]
           format: date-time
           description: When the commit was made, or null when the forge didn't say.
-
     MainBranch:
       type: object
       required:
@@ -12841,7 +10412,6 @@ components:
             shouldn't present them as final. A fact only; the client decides
             how to say it. Left out when false, and ends when the read arrives
             or five minutes after the first delivery.
-
     Advisories:
       type: object
       required: [state, count]
@@ -12888,7 +10458,6 @@ components:
             It is when the forge was read. Absent when no list is kept, and
             the dashboard then reads one when the dialog opens. The advisory
             text itself is never part of the stream.
-
     ApprovalWait:
       type: string
       enum: [waiting, not_waiting, unknown]
@@ -12901,14 +10470,12 @@ components:
         "not_waiting". The server sends no text: the client words it.
         `awaitingWorkflowApproval` is the older boolean and reads false for
         "unknown".
-
     AdvisoryState:
       type: string
       enum: [known, unknown]
       description: |
         "known" is an answer the forge gave. "unknown" is no answer, and must
         never be shown as zero.
-
     AdvisoryReason:
       type: string
       enum: [refused, switched_off, throttled, failed, too_many, not_enabled]
@@ -12925,12 +10492,10 @@ components:
         reads, and "failed" when one is too big or doesn't parse. A Forgejo
         repository whose advisories have not been read yet, because its first
         read is still running in the background, is "unknown" with no reason.
-
     AdvisorySeverity:
       type: string
       enum: [low, medium, high, critical]
       description: The worst severity among the open advisories. Absent when there are none.
-
     AdvisoryList:
       type: object
       required: [state, advisories]
@@ -12963,7 +10528,6 @@ components:
             open after the kept list had aged out) and `advisories` is the last good list instead, never
             an empty one. `readAt` then says how old that list is. Absent when
             the read succeeded.
-
     AdvisoryItem:
       type: object
       required: [number, state, summary]
@@ -13030,7 +10594,6 @@ components:
         url:
           type: string
           description: The alert's own page on the forge.
-
     AdvisoryCVSS:
       type: object
       required: [score]
@@ -13041,7 +10604,6 @@ components:
         vector:
           type: string
           description: The CVSS vector string.
-
     AdvisoryWeakness:
       type: object
       required: [id]
@@ -13051,7 +10613,6 @@ components:
           description: The CWE id, such as "CWE-295".
         name:
           type: string
-
     AdvisoryEPSS:
       type: object
       required: [percentage, percentile]
@@ -13063,7 +10624,6 @@ components:
         percentile:
           type: number
           description: How the score ranks among all scored flaws, as a fraction from 0 to 1.
-
     MainBranchRun:
       type: object
       required: [checks]
@@ -13110,7 +10670,6 @@ components:
           items:
             $ref: "#/components/schemas/Check"
           description: The run attempt's jobs, or the run itself as one check when its jobs couldn't be read.
-
     MainBranchRelease:
       type: object
       required: [tag, url]
@@ -13122,7 +10681,6 @@ components:
         url:
           type: string
           description: The release's own page on its forge.
-
     MainBranches:
       type: object
       description: |
@@ -13138,18 +10696,13 @@ components:
         forges:
           type: array
           description: >-
-            Each forge's health as of the last refresh, the same as the
-            dashboard's. A client uses it to hold back an action that a forge
-            which can't be reached, or whose rate limit is spent, would
-            probably refuse. The budget can run out between refreshes, so the
-            forge still has the final say.
+            Each forge's health as of the last refresh, the same as the dashboard's. A client uses it to hold back an action that a forge which can't be reached, or whose rate limit is spent, would probably refuse. The budget can run out between refreshes, so the forge still has the final say.
           items:
             $ref: "#/components/schemas/ForgeHealth"
         branches:
           type: array
           items:
             $ref: "#/components/schemas/MainBranch"
-
     RepoStatus:
       type: object
       required:

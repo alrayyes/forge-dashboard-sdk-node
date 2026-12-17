@@ -22,7 +22,8 @@ Test and coverage reports from the latest green run on `main`:
 - Node.js 20+ or [Bun](https://bun.sh) 1.1+ — anything with a native `fetch`.
 - A running forge-dashboard instance.
 - A personal API token for that instance (see "Authentication" below) —
-  every endpoint except `/healthz` needs one.
+  most endpoints need one. The sign-in start, the sign-in methods and the
+  server status do not.
 
 ## Installation
 

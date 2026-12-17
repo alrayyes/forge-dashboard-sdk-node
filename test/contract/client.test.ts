@@ -12,12 +12,12 @@ import { createForgeDashboardClient } from "../../src/client.js";
 const baseUrl = process.env.FORGE_DASHBOARD_BASE_URL;
 
 describe.skipIf(!baseUrl)("contract", () => {
-  test("reports the mock server as healthy", async () => {
+  test("lists the sign-in methods without a token", async () => {
     const client = createForgeDashboardClient(baseUrl ?? "");
-    const { data, error } = await client.GET("/healthz");
+    const { data, error } = await client.GET("/api/v1/auth/methods");
 
     expect(error).toBeUndefined();
-    expect(data?.status).toBe("ok");
+    expect(typeof data?.passkey).toBe("boolean");
   });
 
   test("reports the running version to a signed-in client", async () => {
