@@ -55,7 +55,10 @@ bun run test:ci
 [openapi-typescript](https://openapi-ts.dev/) -- never hand-edit it. The spec
 itself is pinned to a commit of
 [alrayyes/forge-dashboard](https://github.com/alrayyes/forge-dashboard)
-recorded in `openapi/SPEC_COMMIT`; `.github/workflows/regenerate.yml` bumps
+recorded in `openapi/SPEC_COMMIT`. The pinned file is forge-dashboard's
+`api/openapi.sdk.yaml`, the spec without the operations only its own pages
+use, and `hack/fetch-spec.sh` saves it as `openapi/openapi.yaml`.
+`.github/workflows/regenerate.yml` bumps
 that pin whenever forge-dashboard's own CI reports its spec changed (a
 `repository_dispatch` sent on merge to its main), or weekly as a fallback
 if that dispatch is ever missed. To do it by hand:
