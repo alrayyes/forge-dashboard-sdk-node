@@ -58,9 +58,9 @@ npm install @alrayyes/forge-dashboard-sdk-node
 ## Authentication
 
 forge-dashboard authenticates browsers with passkeys (WebAuthn) and a
-session cookie, but its spec documents a real headless alternative: a
+session cookie, but the dashboard offers a real headless alternative: a
 personal API token, generated from the dashboard's own Settings page
-(`POST /api/tokens`, signed in as yourself first) and sent as
+(signed in as yourself first) and sent as
 `Authorization: Bearer <token>` on every request after. Pass it to
 `createForgeDashboardClient` or set `FORGE_DASHBOARD_TOKEN` in the
 environment:
