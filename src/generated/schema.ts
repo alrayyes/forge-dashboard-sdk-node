@@ -3290,6 +3290,14 @@ export interface paths {
          *     text is kept. The same failure is recorded once every five minutes at
          *     most.
          *
+         *     A `forge_call` event with `list_checks` as its `subject` and `slow` as
+         *     its `code` is a read of a pull request's or a default branch's job list
+         *     that took the forge more than two seconds, at `warn`. `durationMs` is
+         *     how long the read took. `attrs` names the `forge`, the `repo`, the
+         *     `kind` (`pull_request` or `main_branch`), the `number` for a pull
+         *     request, and the `outcome` (`listed` or `failed`). It is what to read
+         *     when the checks dialog says it got no answer.
+         *
          *     An `automation` event is what was decided about an automation, by the
          *     server or when you armed, cancelled or queued something, short of a
          *     write to a forge (those are `forge_call` events). Its `subject` is
@@ -3459,7 +3467,7 @@ export interface components {
          * @description What a `forge_call` event's `subject` can be.
          * @enum {string}
          */
-        ForgeCallSubject: "merge" | "close" | "reopen" | "update_branch" | "auto_merge" | "cancel_auto_merge" | "dependabot" | "renovate_rebase" | "cancel_renovate_rebase" | "rerun_checks" | "cancel_run" | "rerun_branch_checks" | "retarget" | "image" | "refresh" | "token_refresh";
+        ForgeCallSubject: "merge" | "close" | "reopen" | "update_branch" | "auto_merge" | "cancel_auto_merge" | "dependabot" | "renovate_rebase" | "cancel_renovate_rebase" | "rerun_checks" | "cancel_run" | "rerun_branch_checks" | "retarget" | "image" | "refresh" | "token_refresh" | "list_checks";
         /**
          * @description What kind of thing the server did.
          * @enum {string}
