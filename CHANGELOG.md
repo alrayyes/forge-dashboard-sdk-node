@@ -1,5 +1,16 @@
 # Changelog
 
+## [52.0.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v51.13.0...v52.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **spec:** the types lose the 32 operations marked x-sdk-excluded.
+
+### Features
+
+* **spec:** generate from the SDK-only spec ([#922](https://github.com/alrayyes/forge-dashboard-sdk-node/issues/922)) ([3ae18e0](https://github.com/alrayyes/forge-dashboard-sdk-node/commit/3ae18e0407242e93c3c44647d279ab5e1aa95c8a))
+
 ## [51.13.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v51.12.0...v51.13.0) (2026-12-17)
 
 
