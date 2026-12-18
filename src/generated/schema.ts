@@ -4498,6 +4498,18 @@ export interface components {
              *     absent on Forgejo and after a restart.
              */
             current?: boolean;
+            /**
+             * @description Set only on a `cached=true` answer that nothing was read for, built
+             *     from the description a GitHub webhook delivery stated. The
+             *     description (and an issue's state) are the forge's own words as of
+             *     that delivery. Comments, reactions, references and the review
+             *     comment count were not read, so the lists are empty and the counts
+             *     are zero, and that is not a claim about the forge. `current` is
+             *     never set with it: the client reads live for the rest. Absent on any
+             *     answer from a read, and where no delivery was held (after a restart,
+             *     or on a forge that sends no such events).
+             */
+            partial?: boolean;
             description: components["schemas"]["DetailsBody"];
             /** @description The conversation, oldest first, at most the first 50. */
             comments: components["schemas"]["DetailsComment"][];
@@ -4571,6 +4583,18 @@ export interface components {
              *     absent on Forgejo and after a restart.
              */
             current?: boolean;
+            /**
+             * @description Set only on a `cached=true` answer that nothing was read for, built
+             *     from the description a GitHub webhook delivery stated. The
+             *     description (and an issue's state) are the forge's own words as of
+             *     that delivery. Comments, reactions, references and the review
+             *     comment count were not read, so the lists are empty and the counts
+             *     are zero, and that is not a claim about the forge. `current` is
+             *     never set with it: the client reads live for the rest. Absent on any
+             *     answer from a read, and where no delivery was held (after a restart,
+             *     or on a forge that sends no such events).
+             */
+            partial?: boolean;
             /**
              * @description What the number turned out to be. A forge shares one number space
              *     between issues and pull requests, so a bare number in a description
@@ -9805,6 +9829,12 @@ export interface operations {
                  *     moment a dialog opens, before the live read answers. A pull request
                  *     or issue answer may carry `current`, which says the live read can be
                  *     skipped.
+                 *
+                 *     Where nothing was kept but the repository's `pull_request` or
+                 *     `issues` webhook delivered the item, the answer is built from that
+                 *     delivery with no forge read: the description, and an issue's state,
+                 *     with `partial` set and no `current`. The live read still fills in
+                 *     the comments, reactions and references.
                  */
                 cached?: boolean;
             };
@@ -9893,6 +9923,12 @@ export interface operations {
                  *     moment a dialog opens, before the live read answers. A pull request
                  *     or issue answer may carry `current`, which says the live read can be
                  *     skipped.
+                 *
+                 *     Where nothing was kept but the repository's `pull_request` or
+                 *     `issues` webhook delivered the item, the answer is built from that
+                 *     delivery with no forge read: the description, and an issue's state,
+                 *     with `partial` set and no `current`. The live read still fills in
+                 *     the comments, reactions and references.
                  */
                 cached?: boolean;
             };
