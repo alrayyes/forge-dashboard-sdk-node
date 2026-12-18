@@ -18,6 +18,7 @@ rm -rf "$out"
 mkdir -p "$out/tests" "$out/coverage"
 
 cp "$junit" "$out/tests/junit.xml"
+python3 "$(dirname "$0")/../scripts/tests-index.py" "$out/tests"
 cp "$lcov" "$out/coverage/lcov.info"
 lcov_cobertura "$lcov" --output "$out/coverage/coverage.xml"
 genhtml "$lcov" --output-directory "$out/coverage" --quiet
