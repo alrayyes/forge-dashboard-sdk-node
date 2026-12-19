@@ -2570,6 +2570,20 @@ export interface paths {
          *     names. A repository of the same name on both forges matches both, and
          *     `attrs.forge` tells them apart. `number` narrows that to the events
          *     naming one pull request or issue, so it leaves out those that name none.
+         *     `branch` narrows it to the events naming one branch, as written.
+         *
+         *     A `system` event with `branch_status` as its `subject` is a change to
+         *     the rolled-up status of a repository's default branch. Its `code` is
+         *     `changed`, and `attrs` names the `forge`, `repo` and `branch`, the
+         *     status it was (`from`) and became (`to`), and the `source` of the read
+         *     that moved it: `webhook`, `poll` or `refresh` (any other read). Its `code` is
+         *     `discarded` when a read was dropped because a read that began after it had
+         *     already been written. `attrs` then names the `source` of the dropped
+         *     read, the `keptSource` and `keptAt` of the one that stayed, and when the
+         *     dropped read landed as `observedAt`. A read that leaves the status alone
+         *     records nothing, and the first read of a branch records nothing, since
+         *     it has no earlier status. An event holds names, statuses and times, never
+         *     a check's name or output.
          *
          *     `attrs.initiator` says who caused a forge write or an automation
          *     decision: `user` (somebody did it in the dashboard or over MCP),
@@ -11351,6 +11365,8 @@ export interface operations {
                 repo?: components["parameters"]["ServerEventRepo"];
                 /** @description Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`. */
                 number?: number;
+                /** @description Of `repo`'s events, keep those naming this branch, as written. Refused without `repo`. */
+                branch?: string;
                 /** @description Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`. */
                 initiator?: components["parameters"]["ServerEventInitiator"];
                 /** @description This severity or worse. */
