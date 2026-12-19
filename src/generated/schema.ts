@@ -4515,13 +4515,18 @@ export interface components {
             /**
              * @description Set only on a `cached=true` answer that nothing was read for, built
              *     from the description a GitHub webhook delivery stated. The
-             *     description (and an issue's state) are the forge's own words as of
-             *     that delivery. Comments, reactions, references and the review
+             *     description (and the state of an issue) are the forge's own words as
+             *     of that delivery. Comments, reactions, references and the review
              *     comment count were not read, so the lists are empty and the counts
              *     are zero, and that is not a claim about the forge. `current` is
              *     never set with it: the client reads live for the rest. Absent on any
              *     answer from a read, and where no delivery was held (after a restart,
-             *     or on a forge that sends no such events).
+             *     or on a forge that sends no such events). Also absent when the
+             *     comments were served from the ones held from deliveries. Their ids
+             *     and count were proven against full reads, their text and author come
+             *     from the deliveries, and the reactions, references and review
+             *     comment count are left for the live read. `partial` absent does not
+             *     mean a full read was made: read `current` to tell.
              */
             partial?: boolean;
             description: components["schemas"]["DetailsBody"];
@@ -4600,13 +4605,18 @@ export interface components {
             /**
              * @description Set only on a `cached=true` answer that nothing was read for, built
              *     from the description a GitHub webhook delivery stated. The
-             *     description (and an issue's state) are the forge's own words as of
-             *     that delivery. Comments, reactions, references and the review
+             *     description (and the state of an issue) are the forge's own words as
+             *     of that delivery. Comments, reactions, references and the review
              *     comment count were not read, so the lists are empty and the counts
              *     are zero, and that is not a claim about the forge. `current` is
              *     never set with it: the client reads live for the rest. Absent on any
              *     answer from a read, and where no delivery was held (after a restart,
-             *     or on a forge that sends no such events).
+             *     or on a forge that sends no such events). Also absent when the
+             *     comments were served from the ones held from deliveries. Their ids
+             *     and count were proven against full reads, their text and author come
+             *     from the deliveries, and the reactions, references and review
+             *     comment count are left for the live read. `partial` absent does not
+             *     mean a full read was made: read `current` to tell.
              */
             partial?: boolean;
             /**
@@ -9846,9 +9856,19 @@ export interface operations {
                  *
                  *     Where nothing was kept but the repository's `pull_request` or
                  *     `issues` webhook delivered the item, the answer is built from that
-                 *     delivery with no forge read: the description, and an issue's state,
-                 *     with `partial` set and no `current`. The live read still fills in
-                 *     the comments, reactions and references.
+                 *     delivery with no forge read: the description, and the state of an
+                 *     issue, with `partial` set and no `current`. The live read still
+                 *     fills in the comments, reactions and references. Once the record has
+                 *     shown that the ids and the count of the comments held from
+                 *     deliveries agreed with full reads of threads, and the item was
+                 *     opened after the server started, the answer also lists those
+                 *     comments and counts them, and `partial` is absent. The proof
+                 *     covers the ids and the count only. The text and author come from
+                 *     the deliveries, guarded by the webhook and gap checks. The
+                 *     reactions, references and review comment count are still not read.
+                 *     A client must read `current`, not `partial`, to tell an answer
+                 *     served from deliveries from one made by a full read: `current` is
+                 *     set only on a kept read the server can vouch for.
                  */
                 cached?: boolean;
             };
@@ -9940,9 +9960,19 @@ export interface operations {
                  *
                  *     Where nothing was kept but the repository's `pull_request` or
                  *     `issues` webhook delivered the item, the answer is built from that
-                 *     delivery with no forge read: the description, and an issue's state,
-                 *     with `partial` set and no `current`. The live read still fills in
-                 *     the comments, reactions and references.
+                 *     delivery with no forge read: the description, and the state of an
+                 *     issue, with `partial` set and no `current`. The live read still
+                 *     fills in the comments, reactions and references. Once the record has
+                 *     shown that the ids and the count of the comments held from
+                 *     deliveries agreed with full reads of threads, and the item was
+                 *     opened after the server started, the answer also lists those
+                 *     comments and counts them, and `partial` is absent. The proof
+                 *     covers the ids and the count only. The text and author come from
+                 *     the deliveries, guarded by the webhook and gap checks. The
+                 *     reactions, references and review comment count are still not read.
+                 *     A client must read `current`, not `partial`, to tell an answer
+                 *     served from deliveries from one made by a full read: `current` is
+                 *     set only on a kept read the server can vouch for.
                  */
                 cached?: boolean;
             };
