@@ -118,23 +118,24 @@ export interface paths {
          *     sent as `null`, keeps what is saved; an empty string, an empty list
          *     or `false` clears it. A blank token is the exception: it keeps the
          *     saved one too, since the browser is never shown the current value.
-         *     The GitHub App installations change only when
-         *     `githubAppInstallationId` is sent and differs from
-         *     `previousGithubAppInstallationId`.
+         *     `githubToken` is the only token a save takes. A GitHub App
+         *     connection posts its comments with it, so Dependabot accepts its
+         *     commands, and nothing is read with it. The dashboard reads a
+         *     forge through the account linked with OAuth
+         *     (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
+         *     save changes those.
          *
-         *     When the save changes a token, a username, `forgejoUrl` or an
-         *     installation, the dashboard rebuilds its forge connections and
-         *     starts refreshing from them. Any other save keeps the running
+         *     When the save changes the token, a username or `forgejoUrl`, the
+         *     dashboard rebuilds its forge connections and starts refreshing from
+         *     them. Any other save keeps the running
          *     connections, and open dashboard streams are told the new choices.
          *     Two saves rebuild without such a change. One comes after any rebuild
-         *     that failed, whatever asked for it. The other sends a token, a
-         *     username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
-         *     App installation is in use, so a permission accepted on GitHub is
+         *     that failed, whatever asked for it. The other sends the token, a
+         *     username or `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
          *     read at once.
          *
          *     The response holds what is saved afterwards, as a following
-         *     `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
-         *     differ from the one sent.
+         *     `GET /api/v1/settings` reports it.
          *
          *     Saving a `forgejoUrl` that names another instance than the one the
          *     Forgejo choices were made on deletes those choices: the repositories
@@ -234,7 +235,7 @@ export interface paths {
          * @description Asks GitHub to revoke the App's grant for the linked user, if there is
          *     one (the access and refresh token both stop working), then removes
          *     everything saved for GitHub: the token pair, every GitHub App
-         *     installation, a personal access token and the username. There is no
+         *     installation, the GitHub token and the username. There is no
          *     fallback, and it works with or without a sign-in. The dashboard stops
          *     reading GitHub at once, and a pending sign-in can no longer finish. If
          *     GitHub is unreachable or refuses the revocation, everything is removed
@@ -2895,28 +2896,23 @@ export interface components {
          *     never needs them.
          */
         SettingsResponse: {
-            /** @description Used as a token-free public-repos fallback when no GitHub token is set. */
+            /** @description Used as a token-free public-repos fallback when no GitHub account or App installation is connected. */
             githubUsername: string;
-            /** @description Whether a GitHub token is currently saved. */
+            /**
+             * @description Whether a GitHub token is currently saved. It only posts
+             *     comments for a GitHub App connection.
+             */
             githubTokenSet: boolean;
             /**
-             * Format: int64
-             * @description The first enabled and shown installation of the server's GitHub App that
-             *     this user has saved, or 0 if none is enabled. Not a
-             *     secret — it's an opaque integer GitHub already shows the
-             *     user on its own installation settings page — so, unlike
-             *     githubTokenSet, this round-trips as a plain value. Takes
-             *     precedence over a saved githubToken whenever both are set
-             *     and the server has an App configured (see
-             *     githubAppConfigured).
+             * @description Whether an installation of the GitHub App is saved, enabled and
+             *     shown on the board, so GitHub is read through the App.
              */
-            githubAppInstallationId: number;
+            githubAppInstalled: boolean;
             /**
              * @description Whether this server has a GitHub App configured at all
              *     (server-wide GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY_BASE64 —
              *     not a saved setting). The Settings page uses this to
-             *     explain why githubAppInstallationId can't be changed when
-             *     it's false.
+             *     say that GitHub can't be connected with an App when it's false.
              */
             githubAppConfigured: boolean;
             /**
@@ -2924,10 +2920,8 @@ export interface components {
              *     even if the stored value predates those being refused.
              */
             forgejoUrl: string;
-            /** @description Used as a token-free public-repos fallback when no Forgejo token is set. */
+            /** @description Used as a token-free public-repos fallback when no Forgejo account is linked. */
             forgejoUsername: string;
-            /** @description Whether a Forgejo token is currently saved. */
-            forgejoTokenSet: boolean;
             /**
              * @description Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
              *     and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
@@ -2935,9 +2929,9 @@ export interface components {
              */
             forgejoOAuthConfigured: boolean;
             /**
-             * @description Whether a Forgejo account is linked with OAuth. Like `forgejoTokenSet`
-             *     it says only that one is on file; the access and refresh tokens are
-             *     never returned. A linked account wins over a pasted token.
+             * @description Whether a Forgejo account is linked with OAuth. It says only
+             *     that one is on file; the access and refresh tokens are never
+             *     returned.
              */
             forgejoOAuthConnected: boolean;
             /**
@@ -3077,12 +3071,10 @@ export interface components {
         SettingsSummary: {
             githubUsername: string;
             githubTokenSet: boolean;
-            /** Format: int64 */
-            githubAppInstallationId: number;
             githubAppConfigured: boolean;
+            githubAppInstalled: boolean;
             forgejoUrl: string;
             forgejoUsername: string;
-            forgejoTokenSet: boolean;
             forgejoOAuthConfigured: boolean;
             forgejoOAuthConnected: boolean;
             githubOAuthConfigured: boolean;
@@ -3124,46 +3116,18 @@ export interface components {
         /**
          * @description Changes the signed-in user's saved GitHub/Forgejo configuration. A
          *     property left out keeps what is saved, and an empty value clears it,
-         *     except a blank `githubToken` or `forgejoToken`, which keeps the
-         *     saved token. A user can have several GitHub App installations saved,
-         *     and a client may not have read the latest list, so a save says what
-         *     it changes: previousGithubAppInstallationId is the ID the client
-         *     last saw saved, and githubAppInstallationId the one it wants in its
-         *     place. When githubAppInstallationId is omitted, or the two are equal
-         *     (an omitted previous one counting as 0), no installation changes.
-         *     When they differ, the previous one is removed, if it is still saved,
-         *     and no other. Then the new one, unless it is 0 or already saved,
-         *     enabled or suspended, is added as the first. Sending the same save
-         *     again changes nothing more. Adding an installation is rejected (400)
-         *     if the server has no GitHub App configured (see
-         *     SettingsResponse.githubAppConfigured). Theme isn't settable
-         *     here at all — see PUT /api/v1/settings/theme.
+         *     except a blank `githubToken`, which keeps the saved token.
+         *     `githubToken` only posts comments for a GitHub App connection.
+         *     The forges are connected with OAuth and the GitHub App, not through
+         *     this request.
+         *     Theme isn't settable here at all — see PUT /api/v1/settings/theme.
          */
         SettingsRequest: {
             githubToken?: string | null;
             githubUsername?: string | null;
             /**
-             * Format: int64
-             * @description The installation wanted in place of
-             *     previousGithubAppInstallationId, 0 for none. Omitted changes no
-             *     installation. On its own 0 removes nothing. A negative or non-integer value is a 400 naming
-             *     this field, as is one that would add an installation on a server
-             *     with no GitHub App configured.
-             */
-            githubAppInstallationId?: number | null;
-            /**
-             * Format: int64
-             * @description The installation ID the client last saw saved, as
-             *     SettingsResponse.githubAppInstallationId reported it when the
-             *     client's value was set, 0 or omitted for none. It is the only
-             *     installation this save can remove, and only when
-             *     githubAppInstallationId differs from it. A negative or
-             *     non-integer value is a 400 naming this field.
-             */
-            previousGithubAppInstallationId?: number | null;
-            /**
              * @description Required, once the save is merged with what is already stored,
-             *     whenever a Forgejo token or username is set. That depends on
+             *     whenever a Forgejo username is set. That depends on
              *     stored state, so a schema alone can't express it: a save that
              *     breaks it is a 400 naming `forgejoUrl`.
              *
@@ -3174,7 +3138,6 @@ export interface components {
              *     repeats the URL.
              */
             forgejoUrl?: string | null;
-            forgejoToken?: string | null;
             forgejoUsername?: string | null;
             renovateRebaseLabel?: string | null;
             /**
@@ -7472,9 +7435,9 @@ export interface operations {
                 };
             };
             /**
-             * @description The request body wasn't valid JSON, or a Forgejo token/username
-             *     was set with no Forgejo URL — a combination the dashboard can't
-             *     use, since the URL is what a token or username connects to.
+             * @description The request body wasn't valid JSON, or a Forgejo username was
+             *     set with no Forgejo URL, a combination the dashboard can't use,
+             *     since the URL is what a username connects to.
              */
             400: {
                 headers: {
