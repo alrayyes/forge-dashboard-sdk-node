@@ -1829,6 +1829,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the published releases of every repository
+         * @description Every published release and pre-release of the connected repositories,
+         *     filtered, sorted and paged by the server. Drafts are never listed. A
+         *     repository ignored for pull requests, or no longer tracked, is left out.
+         *
+         *     The server keeps the list. It reads each repository's releases from the
+         *     forge once, then follows the forge's webhooks, so this request never
+         *     reads a forge. A release published while no delivery could arrive is
+         *     not picked up later. `summary` is the first line of text in the notes,
+         *     without Markdown marks; the notes themselves come from
+         *     GET /api/v1/releases/details.
+         *
+         *     `latest` marks each repository's newest published release that isn't a
+         *     pre-release, by publish date.
+         *
+         *     Each figure in `counts` is over the releases the other filters leave,
+         *     so it says how many choosing that option would list. `total` is how
+         *     many match every filter, `all` how many there are with none.
+         */
+        get: operations["listReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/releases/details": {
         parameters: {
             query?: never;
@@ -4526,6 +4562,72 @@ export interface components {
              *     app can't identify. Never an empty string.
              */
             releaseNotes: null | components["schemas"]["DetailsBody"];
+        };
+        Releases: {
+            releases: components["schemas"]["PublishedRelease"][];
+            /** @description Releases matching every filter. */
+            total: number;
+            /** @description Releases with no filter at all. */
+            all: number;
+            page: number;
+            perPage: number;
+            counts: components["schemas"]["ReleaseCounts"];
+            /** @description Each forge that has a repository on the list or being read. */
+            forges: components["schemas"]["ReleaseForge"][];
+            /**
+             * @description True while a repository's first read has neither finished nor
+             *     failed, so a short list is not mistaken for a repository with no
+             *     releases.
+             */
+            filling: boolean;
+        };
+        PublishedRelease: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo". */
+            repo: string;
+            /**
+             * Format: int64
+             * @description The forge's id for the release, which stays when its tag changes.
+             */
+            id: number;
+            tag: string;
+            /** @description The release's title, empty when it has none. */
+            name: string;
+            url: string;
+            /** Format: date-time */
+            publishedAt: string;
+            prerelease: boolean;
+            latest: boolean;
+            /** @description The first line of text in the notes, empty when there is none. */
+            summary: string;
+        };
+        ReleaseCounts: {
+            published: number;
+            prerelease: number;
+            github: number;
+            forgejo: number;
+            /** @description What `latest=true` would list. */
+            latest: number;
+            /** @description Every repository with a release, by name. */
+            repositories: {
+                forge: components["schemas"]["Forge"];
+                repo: string;
+                count: number;
+            }[];
+        };
+        ReleaseForge: {
+            forge: components["schemas"]["Forge"];
+            /**
+             * @description False when the dashboard's last refresh couldn't read the forge, or
+             *     a repository's releases couldn't be read from it.
+             */
+            readable: boolean;
+            /**
+             * Format: date-time
+             * @description When the server last got releases from this forge, by reading them
+             *     or by webhook. Absent when it never has.
+             */
+            lastReadAt?: string;
         };
         /** @description What the release dialog shows for a published release. */
         ReleaseDetails: {
@@ -10432,6 +10534,75 @@ export interface operations {
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically, and no earlier read is kept. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listReleases: {
+        parameters: {
+            query?: {
+                /** @description `published` leaves pre-releases out, `prerelease` lists only them. */
+                status?: "published" | "prerelease";
+                forge?: components["schemas"]["Forge"];
+                /** @description "owner/repo". Only that repository's releases. */
+                repository?: string;
+                /** @description Only each repository's latest release. */
+                latest?: boolean;
+                /** @description Only releases published at or after this time. */
+                publishedAfter?: string;
+                /** @description Only releases published before this time. */
+                publishedBefore?: string;
+                /** @description Text to find, ignoring case, in the repository, tag or title. */
+                q?: string;
+                /**
+                 * @description `newest` lists the last published first. `repository` groups by
+                 *     repository name, newest first within each.
+                 */
+                sort?: "newest" | "repository";
+                /** @description A page past the last is empty. */
+                page?: number;
+                perPage?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of releases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Releases"];
+                };
+            };
+            /** @description A parameter isn't one of the values above. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The stored list could not be read. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
