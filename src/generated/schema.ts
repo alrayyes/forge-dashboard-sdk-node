@@ -3048,7 +3048,8 @@ export interface components {
              *     Lowercase, sorted, at most eight, and never the instance's own
              *     host. A host is listed while its avatars keep being asked for and
              *     drops off after about ten minutes without one, so the list is
-             *     empty when nothing is skipped. Held in memory: a restart empties it.
+             *     empty when nothing is skipped, or no Forgejo account is linked.
+             *     Held in memory: a restart empties it.
              */
             forgejoSkippedAvatarHosts: string[];
             /**
@@ -3143,7 +3144,8 @@ export interface components {
              *     Lowercase, sorted, at most eight, and never the instance's own
              *     host. A host is listed while its avatars keep being asked for and
              *     drops off after about ten minutes without one, so the list is
-             *     empty when nothing is skipped. Held in memory: a restart empties it.
+             *     empty when nothing is skipped, or no Forgejo account is linked.
+             *     Held in memory: a restart empties it.
              */
             forgejoSkippedAvatarHosts: string[];
             /** @enum {string} */
@@ -3425,8 +3427,17 @@ export interface components {
             redirectUri: string;
             /** @description The permissions the dashboard asks for, as Forgejo names them. */
             scopes: string[];
-            /** @description The linked instance, or empty. */
+            /**
+             * @description The saved instance address, or empty. It is kept after a
+             *     disconnect, to fill in the sign-in form, so it says nothing about
+             *     whether an account is linked. `linked` does.
+             */
             instanceUrl: string;
+            /**
+             * @description The saved Client ID of the app the owner registered on their
+             *     Forgejo, or empty when none is saved. Kept after a disconnect.
+             */
+            clientId: string;
             linked: boolean;
             account: string;
             /** @description Repositories the board sees on Forgejo as of its last refresh. */
