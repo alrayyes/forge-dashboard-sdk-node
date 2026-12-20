@@ -1891,8 +1891,9 @@ export interface paths {
          *     first 10 people while `count` is the full number.
          *
          *     The error answers are those of GET /api/v1/pull-requests/details, with
-         *     the same codes. A tag that has no published release is a 404, and so is a draft,
-         *     a pre-release or a release with no publish date.
+         *     the same codes. A pre-release is answered like a release, with
+         *     `prerelease` true. A tag that has no published release is a 404, and so
+         *     is a draft or a release with no publish date.
          */
         get: operations["getReleaseDetails"];
         put?: never;
@@ -4634,7 +4635,7 @@ export interface components {
              */
             lastReadAt?: string;
         };
-        /** @description What the release dialog shows for a published release. */
+        /** @description What the release dialog shows for a published release or pre-release. */
         ReleaseDetails: {
             /**
              * Format: date-time
@@ -4650,6 +4651,8 @@ export interface components {
             url: string;
             /** @description When it was published, RFC 3339. Always set, since a release with no publish date is a 404 instead. */
             publishedAt: string;
+            /** @description True for a pre-release, so a client can label it as one. */
+            prerelease: boolean;
             notes: components["schemas"]["DetailsBody"];
         };
         /** @description What the issue dialog shows. */
@@ -10651,8 +10654,8 @@ export interface operations {
                  *     answer is built from that delivery instead (title, link, publish
                  *     date and notes, with no reactions, which no event reports), and
                  *     `current` is true. A later delivery for the tag replaces it, and one
-                 *     that deleted the release, or left it a draft or a pre-release, is a
-                 *     404. A forge that sends no release events has nothing held, so the
+                 *     that deleted the release, or left it a draft or unpublished, is a
+                 *     404. A pre-release is held and answered like any other. A forge that sends no release events has nothing held, so the
                  *     live read runs as before.
                  */
                 cached?: boolean;
