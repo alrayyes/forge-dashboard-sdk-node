@@ -4379,6 +4379,7 @@ export interface components {
             milestone: components["schemas"]["Milestone"] | null;
             /** Format: date */
             dueOn?: string;
+            subIssues?: components["schemas"]["SubIssueProgress"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6440,10 +6441,25 @@ export interface components {
              * @example 2026-12-24
              */
             dueOn?: string;
+            subIssues?: components["schemas"]["SubIssueProgress"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /**
+         * @description How many of an issue's sub-issues are closed. Left out for an issue
+         *     with none, and for a forge without sub-issues (Forgejo). It comes with
+         *     the issue list, so it costs the forge no request per issue.
+         */
+        SubIssueProgress: {
+            /**
+             * @description Sub-issues that are closed, for whatever reason.
+             * @example 3
+             */
+            done: number;
+            /** @example 7 */
+            total: number;
         };
         Milestone: {
             /**
