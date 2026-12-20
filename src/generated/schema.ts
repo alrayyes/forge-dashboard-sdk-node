@@ -6930,6 +6930,13 @@ export interface components {
              */
             latestRelease: components["schemas"]["MainBranchRelease"] | null;
             /**
+             * @description What the default branch holds beyond `latestRelease`, the release
+             *     it is counted from. Absent when the branch holds nothing more, when
+             *     there is no release, and for a Forgejo row, which isn't compared
+             *     yet. Kept with the row, so reading it costs no forge request.
+             */
+            unreleased?: components["schemas"]["MainBranchUnreleased"];
+            /**
              * Format: date-time
              * @description Set when this row is the last known one because its forge, its
              *     installation or its repository couldn't be read, or the rate limit
@@ -7179,6 +7186,22 @@ export interface components {
             tag: string;
             /** @description The release's own page on its forge. */
             url: string;
+        };
+        /** @description The commits on a default branch that aren't in its latest release. */
+        MainBranchUnreleased: {
+            /** @description How many commits the branch is ahead of the release's tag. 0 when unknown is true. */
+            commits: number;
+            /**
+             * @description True when the forge couldn't be asked and nothing read earlier
+             *     answers for this release, so the branch may be ahead by any number.
+             *     Absent otherwise.
+             */
+            unknown?: boolean;
+            /**
+             * Format: date-time
+             * @description When the oldest of those commits was committed, or null when the forge didn't say.
+             */
+            oldestCommittedAt: string | null;
         };
         /**
          * @description Every default branch the page lists, in no particular order. There is
