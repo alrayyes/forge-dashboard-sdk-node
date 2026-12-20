@@ -4387,6 +4387,12 @@ export interface components {
             author: string;
             authorAvatarUrl: string;
             authorUrl: string;
+            /** @description Present and true when a bot wrote it. The forge says so, or its login is one the server knows as a bot, a Renovate account named in Settings included. */
+            authorIsBot?: boolean;
+            /** @description Whether the signed-in user wrote it, by the connected GitHub login or else the username saved in Settings for its forge. Absent when neither is known, so a client must not read it as false. */
+            authorIsMe?: boolean;
+            /** @description Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there. */
+            firstContribution?: boolean;
             labels: components["schemas"]["Label"][];
             milestone: components["schemas"]["Milestone"] | null;
             /** Format: date */
@@ -5367,6 +5373,12 @@ export interface components {
             authorAvatarUrl: string;
             /** @description The author's profile page on the forge, built by the server from the forge's own web address, so a client needs no rule per forge. A GitHub bot links to its app page. Empty when there is nothing to link to, such as a deleted account. */
             authorUrl: string;
+            /** @description Present and true when a bot wrote it. The forge says so, or its login is one the server knows as a bot, a Renovate account named in Settings included. */
+            authorIsBot?: boolean;
+            /** @description Whether the signed-in user wrote it, by the connected GitHub login or else the username saved in Settings for its forge. Absent when neither is known, so a client must not read it as false. */
+            authorIsMe?: boolean;
+            /** @description Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there. */
+            firstContribution?: boolean;
             draft: boolean;
             labels: components["schemas"]["Label"][];
             /** Format: date-time */
@@ -6437,6 +6449,12 @@ export interface components {
             authorAvatarUrl: string;
             /** @description The author's profile page on the forge, built by the server from the forge's own web address. Empty when there is nothing to link to, such as a deleted account. */
             authorUrl: string;
+            /** @description Present and true when a bot wrote it. The forge says so, or its login is one the server knows as a bot, a Renovate account named in Settings included. */
+            authorIsBot?: boolean;
+            /** @description Whether the signed-in user wrote it, by the connected GitHub login or else the username saved in Settings for its forge. Absent when neither is known, so a client must not read it as false. */
+            authorIsMe?: boolean;
+            /** @description Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there. */
+            firstContribution?: boolean;
             labels: components["schemas"]["Label"][];
             /**
              * @description The milestone the issue is in, or null when it is in none. It comes
