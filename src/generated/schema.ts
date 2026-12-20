@@ -125,13 +125,13 @@ export interface paths {
          *     (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
          *     save changes those.
          *
-         *     When the save changes the token, a username or `forgejoUrl`, the
+         *     When the save changes the token or `forgejoUrl`, the
          *     dashboard rebuilds its forge connections and starts refreshing from
          *     them. Any other save keeps the running
          *     connections, and open dashboard streams are told the new choices.
          *     Two saves rebuild without such a change. One comes after any rebuild
-         *     that failed, whatever asked for it. The other sends the token, a
-         *     username or `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
+         *     that failed, whatever asked for it. The other sends the token or
+         *     `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
          *     read at once.
          *
          *     The response holds what is saved afterwards, as a following
@@ -235,7 +235,7 @@ export interface paths {
          * @description Asks GitHub to revoke the App's grant for the linked user, if there is
          *     one (the access and refresh token both stop working), then removes
          *     everything saved for GitHub: the token pair, every GitHub App
-         *     installation, the GitHub token and the username. There is no
+         *     installation and the GitHub token. There is no
          *     fallback, and it works with or without a sign-in. The dashboard stops
          *     reading GitHub at once, and a pending sign-in can no longer finish. If
          *     GitHub is unreachable or refuses the revocation, everything is removed
@@ -2197,8 +2197,8 @@ export interface paths {
          *     Only the signed-in user's own repositories.
          *
          *     A repository with no default branch yet (empty) or no pipeline has
-         *     status `none`. Unauthenticated GitHub access (a username with no
-         *     token) has no rows: its budget is too small to spend on this.
+         *     status `none`. A forge with no linked account and no installation
+         *     has no rows.
          */
         get: operations["getMainBranches"];
         put?: never;
@@ -2396,7 +2396,7 @@ export interface paths {
          *     `since` says when counting began. `credential` names the connected
          *     account or App installation by a label that carries no secret and no
          *     user id (`app:<installation id>`, `token:<short hash>`,
-         *     `public:<username>`). Only the buckets of the caller's own
+         *     `public:<name>`). Only the buckets of the caller's own
          *     credentials are returned. They are matched to the credentials
          *     the caller has saved, and a GitHub App installation id is a number the
          *     caller types in, so until the dashboard has one user, someone who saves
@@ -2932,8 +2932,6 @@ export interface components {
          *     never needs them.
          */
         SettingsResponse: {
-            /** @description Used as a token-free public-repos fallback when no GitHub account or App installation is connected. */
-            githubUsername: string;
             /**
              * @description Whether a GitHub token is currently saved. It only posts
              *     comments for a GitHub App connection.
@@ -2956,8 +2954,6 @@ export interface components {
              *     even if the stored value predates those being refused.
              */
             forgejoUrl: string;
-            /** @description Used as a token-free public-repos fallback when no Forgejo account is linked. */
-            forgejoUsername: string;
             /**
              * @description Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
              *     and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
@@ -3005,6 +3001,11 @@ export interface components {
              *     is linked or GitHub can't be asked right now. Never a token.
              */
             githubLogin: string;
+            /**
+             * @description The name of the linked Forgejo account, or an empty string when
+             *     none is linked. Never a token.
+             */
+            forgejoLogin: string;
             /**
              * @description The label Renovate's own rebase/retry trigger listens for on
              *     a repo (Renovate's own `rebaseLabel` config option — genuinely
@@ -3105,12 +3106,10 @@ export interface components {
          *     SettingsResponse properties.
          */
         SettingsSummary: {
-            githubUsername: string;
             githubTokenSet: boolean;
             githubAppConfigured: boolean;
             githubAppInstalled: boolean;
             forgejoUrl: string;
-            forgejoUsername: string;
             forgejoOAuthConfigured: boolean;
             forgejoOAuthConnected: boolean;
             githubOAuthConfigured: boolean;
@@ -3120,6 +3119,7 @@ export interface components {
             forgejoSignInEnabled?: boolean;
             githubSignInEnabled?: boolean;
             githubLogin: string;
+            forgejoLogin: string;
             /**
              * @description Whether this user's webhook token and secret exist. They are
              *     created the first time the Settings page reads
@@ -3160,21 +3160,14 @@ export interface components {
          */
         SettingsRequest: {
             githubToken?: string | null;
-            githubUsername?: string | null;
             /**
-             * @description Required, once the save is merged with what is already stored,
-             *     whenever a Forgejo username is set. That depends on
-             *     stored state, so a schema alone can't express it: a save that
-             *     breaks it is a 400 naming `forgejoUrl`.
-             *
-             *     Must be a plain `http://` or `https://` base URL with a host,
+             * @description Must be a plain `http://` or `https://` base URL with a host,
              *     optionally with a path prefix. One that carries a username,
              *     password, query string or fragment, or has another scheme, is a
              *     400 naming `forgejoUrl`, and nothing is saved. The error never
              *     repeats the URL.
              */
             forgejoUrl?: string | null;
-            forgejoUsername?: string | null;
             renovateRebaseLabel?: string | null;
             /**
              * @description Replaces the saved list; an empty one clears it, and omitting the
@@ -3794,8 +3787,7 @@ export interface components {
          *     so the result can be zero or a small partial count. When GitHub's
          *     rollup of a pull request is of an
          *     earlier commit than the head (a push still being processed), the counts
-         *     are zero too. GitHub's unauthenticated fallback has no such counts, so
-         *     there they are all zero.
+         *     are zero too.
          *
          *     So the total is not always the number of checks the head has. It can be
          *     zero or too small while checks exist. It can also grow during a run,
@@ -5569,7 +5561,7 @@ export interface components {
              *     line of code. Ordinary conversation comments are counted apart,
              *     in `conversationComments`. Always present, and 0 when
              *     there are none or the forge can't say (a Forgejo draft or failed
-             *     reviews call, GitHub's unauthenticated fallback). On GitHub it is read from
+             *     reviews call). On GitHub it is read from
              *     the review threads in the pull request query, first 30 threads; on Forgejo it is the sum
              *     of each review's comment count, from the reviews call that already
              *     feeds `review`, so a draft (which makes no such call) reports 0.
@@ -5595,8 +5587,7 @@ export interface components {
              *     comment of each of the first 30 review threads, so it costs no
              *     request. Forgejo's pull request payload carries only a count, and
              *     a timestamp would take a request per pull request, so Forgejo
-             *     leaves the field out. GitHub's unauthenticated fallback has no
-             *     comment data and leaves it out too. GitHub returns the oldest 30
+             *     leaves the field out. GitHub returns the oldest 30
              *     review threads, so on a pull request with more than 30 a newer
              *     comment in a later thread is missed and the time can read older
              *     than the truth.
@@ -5606,8 +5597,7 @@ export interface components {
              * @description The issues the pull request will close when it merges. Always
              *     present, and empty when there are none. On GitHub it is the
              *     forge's own list of closing references, read in the pull request
-             *     query; GitHub's unauthenticated fallback (no token) has no such
-             *     field, so it lists none. Forgejo has none either, so the server
+             *     query. Forgejo has none either, so the server
              *     reads the closing keywords (close, closes, closed, fix, fixes,
              *     fixed, resolve, resolves, resolved) in the description the way
              *     Forgejo does: a keyword, an optional colon, one space, then `#NUMBER`
@@ -5661,8 +5651,7 @@ export interface components {
             mentionsIssues: components["schemas"]["MentionedIssue"][];
             /**
              * @description How many review threads are still open, or null when the forge
-             *     can't say. GitHub reports it from its review threads, except in the
-             *     unauthenticated fallback, which has none. Forgejo reports no
+             *     can't say. GitHub reports it from its review threads. Forgejo reports no
              *     resolved state on a review without a call per review, so it is null
              *     there and a client shows the comment count without an open state.
              */
@@ -5670,16 +5659,14 @@ export interface components {
             /**
              * @description True when this open, non-draft pull request asks the signed-in
              *     user to review it, matched without regard to case against the
-             *     connected GitHub account's login, else the username saved in
-             *     Settings for its forge. False when neither is known. Always
+             *     account linked on its forge. False when none is linked. Always
              *     present.
              */
             reviewRequestedFromMe: boolean;
             /**
              * @description Whether merging this pull request would produce an empty
              *     commit — its content already landed on the base branch some
-             *     other way. False whenever this service can't tell (the
-             *     unauthenticated GitHub REST fallback, or a Forgejo instance
+             *     other way. False whenever this service can't tell (a Forgejo instance
              *     old enough not to report additions/deletions/changed_files on
              *     its list endpoint), never a false positive: a pull request
              *     this never confirms empty just renders as it always has.
@@ -5758,8 +5745,8 @@ export interface components {
              *     something on the base branch to wait for (required checks or
              *     reviews from a branch protection rule or ruleset), so a stacked
              *     pull request on an unprotected base reports false even when the
-             *     repository allows auto-merge. Omitted when unknown (the
-             *     unauthenticated REST fallback, and Forgejo), never false in
+             *     repository allows auto-merge. Omitted when unknown (Forgejo),
+             *     never false in
              *     that case, so clients keep today's behaviour.
              */
             autoMergeAllowed?: boolean;
@@ -7185,8 +7172,6 @@ export interface components {
              *     repository-images.githubusercontent.com, on Forgejo the
              *     instance's own host. A GitHub custom image is a wide banner,
              *     not a square logo.
-             *     Absent for a repository reached through an unauthenticated,
-             *     username-only listing, since that listing carries no image.
              * @example https://repository-images.githubusercontent.com/123/abc
              */
             logoUrl?: string;
@@ -7239,8 +7224,7 @@ export interface components {
              *     enough to list/create its webhooks — GitHub requires admin
              *     specifically (write/maintain can push but still 404 on the
              *     hooks endpoint, by GitHub's own design); Forgejo's equivalent
-             *     is its own admin permission flag. Always false for a repo
-             *     reached through an unauthenticated, username-only listing.
+             *     is its own admin permission flag.
              *     A point-in-time snapshot: a permission change since the last
              *     refresh can still make a later hook write fail despite this having
              *     said true. For a GitHub App connection
@@ -7260,12 +7244,9 @@ export interface components {
             webhookLockedByConnection?: boolean;
             /**
              * @description Present and true when canManageWebhooks is false because no
-             *     token is saved for the forge. The repos then came from a
-             *     username-only listing, which the forge answers as an anonymous
-             *     caller, so the permissions it reports say nothing about the
-             *     signed-in user's role. Saving a token with the webhook scope in
-             *     Settings is the fix. Absent when a token is saved, whatever
-             *     role it holds. Set today for Forgejo only.
+             *     credential read the forge, so the permissions reported say nothing
+             *     about the signed-in user's role. The dashboard connects no forge
+             *     without a credential, so it is not set today.
              */
             webhookNeedsToken?: boolean;
             /**
@@ -7572,9 +7553,8 @@ export interface operations {
                 };
             };
             /**
-             * @description The request body wasn't valid JSON, or a Forgejo username was
-             *     set with no Forgejo URL, a combination the dashboard can't use,
-             *     since the URL is what a username connects to.
+             * @description The request body wasn't valid JSON, or a property in it wasn't
+             *     acceptable.
              */
             400: {
                 headers: {
