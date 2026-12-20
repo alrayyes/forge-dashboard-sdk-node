@@ -4348,6 +4348,8 @@ export interface components {
             authorUrl: string;
             labels: components["schemas"]["Label"][];
             milestone: components["schemas"]["Milestone"] | null;
+            /** Format: date */
+            dueOn?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6337,6 +6339,17 @@ export interface components {
              *     with the issue list, so it costs the forge no request per issue.
              */
             milestone: components["schemas"]["Milestone"] | null;
+            /**
+             * Format: date
+             * @description The issue's due date as a calendar date, left out when it has none.
+             *     Only a forge with due dates on issues sends it (Forgejo today);
+             *     a milestone's due date is `milestone.dueOn`, never this. It is
+             *     the date the forge holds, so show it as it is and don't convert it
+             *     to another timezone. It comes with the issue list, so it costs the
+             *     forge no request per issue.
+             * @example 2026-12-24
+             */
+            dueOn?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
