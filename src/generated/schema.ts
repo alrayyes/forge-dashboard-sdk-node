@@ -2398,10 +2398,10 @@ export interface paths {
          *     account or App installation by a label that carries no secret and no
          *     user id (`app:<installation id>`, `token:<short hash>`,
          *     `public:<name>`). Only the buckets of the caller's own
-         *     credentials are returned. They are matched to the credentials
-         *     the caller has saved, and a GitHub App installation id is a number the
-         *     caller types in, so until the dashboard has one user, someone who saves
-         *     another account's installation id sees that installation's counts. `budgets` are the rate limits each forge last
+         *     credentials are returned. They are matched to the
+         *     caller's App installations, saved token and Forgejo account. An
+         *     installation is saved only when GitHub lists it for the caller's
+         *     linked account. `budgets` are the rate limits each forge last
          *     reported, the same figures as `forges` on GET /api/v1/dashboard.
          */
         get: operations["getForgeApiStats"];
@@ -5075,7 +5075,7 @@ export interface components {
             repoCount: number;
             /** @description The request budgets this forge reported on the last refresh, each named, so the page shows one entry per budget without knowing which forge has which. Omitted when none was reported. */
             rateLimits?: components["schemas"]["RateLimitBudget"][];
-            /** @description What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none. */
+            /** @description What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no saved token and no usable linked account), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none. */
             blocks?: {
                 /**
                  * @description The same codes as `AllowedAction.blocked.code`. A client
@@ -6274,7 +6274,7 @@ export interface components {
                  *     the pull request's state. `dependabot_unavailable` is on
                  *     a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
                  *     credential can't send Dependabot commands (a GitHub App with no
-                 *     personal access token saved), and `rerun_unsupported` is on
+                 *     saved token and no usable linked account), and `rerun_unsupported` is on
                  *     `rerun_checks` when the forge has no rerun route (a Forgejo
                  *     older than version 17). `message` is the reason to show. A row
                  *     names its forge kind, not its host, so either is set only when
@@ -8555,7 +8555,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized — the saved token's scope doesn't cover merging, or it isn't allowed to merge on that repo. `code` is `permission`. */
+            /** @description The forge rejected the request as unauthorized — your connection's permissions don't cover merging, or it isn't allowed to merge on that repo. `code` is `permission`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8666,7 +8666,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized — the saved token's scope doesn't cover this, or the repo doesn't allow auto-merge to be armed at all. */
+            /** @description The forge rejected the request as unauthorized — your connection's permissions don't cover this, or the repo doesn't allow auto-merge to be armed at all. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8873,7 +8873,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized — the saved token's scope doesn't cover closing, or it isn't allowed to close on that repo. */
+            /** @description The forge rejected the request as unauthorized — your connection's permissions don't cover closing, or it isn't allowed to close on that repo. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8976,7 +8976,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized — the saved token's scope doesn't cover reopening, or it isn't allowed to reopen on that repo. */
+            /** @description The forge rejected the request as unauthorized — your connection's permissions don't cover reopening, or it isn't allowed to reopen on that repo. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9074,7 +9074,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`. */
+            /** @description The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9173,7 +9173,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`. */
+            /** @description The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9449,7 +9449,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized — the saved token's scope doesn't cover updating the branch, or it isn't allowed to push on that repo. */
+            /** @description The forge rejected the request as unauthorized — your connection's permissions don't cover updating the branch, or it isn't allowed to push on that repo. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9561,7 +9561,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized, because the saved token's scope doesn't cover it. */
+            /** @description The forge rejected the request as unauthorized, because your connection's permissions don't cover it. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10007,7 +10007,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this pull request. */
+            /** @description The forge rejected the request as unauthorized: your connection's permissions don't cover reading this pull request. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10113,7 +10113,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this issue. */
+            /** @description The forge rejected the request as unauthorized: your connection's permissions don't cover reading this issue. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10189,7 +10189,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues, or isn't allowed to close on that repo. `code` is `permission`. */
+            /** @description The forge rejected the request as unauthorized: the connection lacks write access to issues, or isn't allowed to close on that repo. `code` is `permission`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10265,7 +10265,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues. `code` is `permission`. */
+            /** @description The forge rejected the request as unauthorized: the connection lacks write access to issues. `code` is `permission`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10341,7 +10341,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized: the saved token or App installation lacks write access to issues. `code` is `permission`. */
+            /** @description The forge rejected the request as unauthorized: the connection lacks write access to issues. `code` is `permission`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10527,7 +10527,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this repository's issues. */
+            /** @description The forge rejected the request as unauthorized: your connection's permissions don't cover reading this repository's issues. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10690,7 +10690,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized: the saved token's scope doesn't cover reading this release. */
+            /** @description The forge rejected the request as unauthorized: your connection's permissions don't cover reading this release. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11288,7 +11288,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The saved token's scope doesn't cover reading job logs, or it isn't allowed to see that repo. */
+            /** @description The connection's permissions don't cover reading job logs, or it isn't allowed to see that repo. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11453,7 +11453,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge rejected the request as unauthorized. The saved token can't write to Actions on that repo. `code` is `permission`. */
+            /** @description The forge rejected the request as unauthorized. The connection can't write to Actions on that repo. `code` is `permission`. */
             403: {
                 headers: {
                     [name: string]: unknown;
