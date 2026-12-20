@@ -6913,6 +6913,28 @@ export interface components {
              *     or five minutes after the first delivery.
              */
             rechecking?: boolean;
+            /**
+             * @description The repository's visibility, as Repo.visibility states it. Absent
+             *     when the forge's read didn't say.
+             * @example public
+             * @enum {string}
+             */
+            visibility?: "public" | "private" | "internal";
+            /**
+             * @description How many people have starred the repository. Absent when none
+             *     have. GitHub tells the server of a new or removed star as it
+             *     happens. Forgejo sends nothing for one, so there it changes when
+             *     the repository is next read. Nothing counts it as work.
+             * @example 1200
+             */
+            stars?: number;
+            /**
+             * @description How many times the repository has been forked. Absent when it never
+             *     has. Both forges tell the server of a fork as it happens. Nothing
+             *     counts it as work.
+             * @example 86
+             */
+            forks?: number;
         };
         /**
          * @description The open dependency advisories on a repository's default branch, read
