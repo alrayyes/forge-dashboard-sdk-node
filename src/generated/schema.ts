@@ -5647,8 +5647,7 @@ export interface components {
              *     request that does not target the default branch is a mention. Only
              *     the description closes, so a keyword in the title is a mention.
              *     Comments, reviews and commit messages are not read. The server
-             *     reads the text on both forges, with or without a GitHub token, so a
-             *     client needs no rule of its own.
+             *     reads the text on both forges, so a client needs no rule of its own.
              */
             mentionsIssues: components["schemas"]["MentionedIssue"][];
             /**
@@ -7254,19 +7253,11 @@ export interface components {
              * @description Present and true when canManageWebhooks is false because the
              *     connection itself can't manage webhooks on this repo (GitHub
              *     refused the hooks listing: a GitHub App without the Webhooks
-             *     permission, or a repo outside its installation; Forgejo sent no
-             *     permissions object for the repo), rather than the signed-in
-             *     user's role. A failed or rate-limited listing doesn't
-             *     set it. Absent otherwise.
+             *     permission, or a repo outside its installation), rather than the
+             *     signed-in user's role. Only GitHub sets it. A failed or
+             *     rate-limited listing doesn't set it. Absent otherwise.
              */
             webhookLockedByConnection?: boolean;
-            /**
-             * @description Present and true when canManageWebhooks is false because no
-             *     credential read the forge, so the permissions reported say nothing
-             *     about the signed-in user's role. The dashboard connects no forge
-             *     without a credential, so it is not set today.
-             */
-            webhookNeedsToken?: boolean;
             /**
              * @description Why this repo has no live webhook, when the dashboard knows.
              *     Present only while hasWebhook is false, and absent when nothing
@@ -7275,8 +7266,8 @@ export interface components {
              *
              *     - `no_permission`: the credential can't administer the repo
              *       (canManageWebhooks is false), so no hook is attempted.
-             *       webhookNeedsToken and webhookLockedByConnection say which
-             *       fix applies.
+             *       webhookLockedByConnection says when the fix is to the
+             *       connection.
              *     - `forge_unavailable`: the forge was rate limited, unreachable
              *       or answered with a server error, so the automatic pass left
              *       the repo for a later refresh. Nothing is broken; the
