@@ -6926,6 +6926,13 @@ export interface components {
              */
             unreleased?: components["schemas"]["MainBranchUnreleased"];
             /**
+             * @description Where the repository is deployed, one entry per environment, failed
+             *     ones first. Absent when there are none, when the read was refused
+             *     and for a Forgejo row. Kept with the row, so reading it costs no
+             *     forge request.
+             */
+            deployments?: components["schemas"]["MainBranchDeployment"][];
+            /**
              * Format: date-time
              * @description Set when this row is the last known one because its forge, its
              *     installation or its repository couldn't be read, or the rate limit
@@ -7191,6 +7198,28 @@ export interface components {
              * @description When the oldest of those commits was committed, or null when the forge didn't say.
              */
             oldestCommittedAt: string | null;
+        };
+        /** @description The newest finished deployment to one environment of a repository. */
+        MainBranchDeployment: {
+            environment: string;
+            /** @enum {string} */
+            state: "success" | "failed";
+            /** @description The tag that was deployed. Absent when a branch or a bare commit was. */
+            tag?: string;
+            /** @description The deployed commit, shortened to seven characters. */
+            sha: string;
+            /**
+             * Format: date-time
+             * @description When the forge last reported on the deployment, or null when it didn't say.
+             */
+            at: string | null;
+            /** @description The deployment's log page. Only an http or https address is ever sent. */
+            url?: string;
+            /** @description What the environment still runs after a failure. Only on a failed deployment. */
+            live?: {
+                tag?: string;
+                sha: string;
+            };
         };
         /**
          * @description Every default branch the page lists, in no particular order. There is
