@@ -4383,6 +4383,17 @@ export interface components {
             /** @description Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there. */
             firstContribution?: boolean;
             labels: components["schemas"]["Label"][];
+            /** @description How many comments the issue has. Absent where the forge doesn't say (Forgejo today), so a client must not read it as zero. */
+            commentCount?: number;
+            /** @description The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet. */
+            lastCommentBy?: string;
+            /**
+             * Format: date-time
+             * @description When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo, which doesn't send it yet.
+             */
+            lastCommentAt?: string;
+            /** @description Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false. */
+            lastCommentIsMe?: boolean;
             milestone: components["schemas"]["Milestone"] | null;
             /** Format: date */
             dueOn?: string;
@@ -6446,6 +6457,17 @@ export interface components {
             /** @description Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there. */
             firstContribution?: boolean;
             labels: components["schemas"]["Label"][];
+            /** @description How many comments the issue has. Absent where the forge doesn't say (Forgejo today), so a client must not read it as zero. */
+            commentCount?: number;
+            /** @description The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet. */
+            lastCommentBy?: string;
+            /**
+             * Format: date-time
+             * @description When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo, which doesn't send it yet. It comes with the issue list, so it costs the forge no request per issue.
+             */
+            lastCommentAt?: string;
+            /** @description Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false. */
+            lastCommentIsMe?: boolean;
             /**
              * @description The milestone the issue is in, or null when it is in none. It comes
              *     with the issue list, so it costs the forge no request per issue.
