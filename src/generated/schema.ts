@@ -4387,6 +4387,7 @@ export interface components {
             /** Format: date */
             dueOn?: string;
             subIssues?: components["schemas"]["SubIssueProgress"];
+            blockedBy?: components["schemas"]["BlockedBy"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6462,6 +6463,7 @@ export interface components {
              */
             dueOn?: string;
             subIssues?: components["schemas"]["SubIssueProgress"];
+            blockedBy?: components["schemas"]["BlockedBy"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6480,6 +6482,35 @@ export interface components {
             done: number;
             /** @example 7 */
             total: number;
+        };
+        /**
+         * @description What still blocks an issue. Left out for an issue nothing open blocks,
+         *     and for a forge without issue dependencies (Forgejo, for now). A
+         *     blocker that is closed doesn't count. It comes with the issue list, so
+         *     it costs the forge no request per issue.
+         */
+        BlockedBy: {
+            /**
+             * @description Blockers still open, listed or not.
+             * @example 2
+             */
+            open: number;
+            /**
+             * @description The first open blockers the forge named, at most three. Fewer than
+             *     `open` when there are more, or when a closed blocker came first, so
+             *     a client says "and 1 more" from the difference.
+             */
+            blockers?: components["schemas"]["Blocker"][];
+        };
+        /** @description One issue that blocks another, in any repository. */
+        Blocker: {
+            /**
+             * @description The blocker's repository, as `owner/name`.
+             * @example alrayyes/forge-dashboard
+             */
+            repo: string;
+            /** @example 46 */
+            number: number;
         };
         Milestone: {
             /**
