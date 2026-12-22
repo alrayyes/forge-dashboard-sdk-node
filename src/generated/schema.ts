@@ -1829,6 +1829,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the milestones of every repository, open and closed
+         * @description Every milestone of the connected repositories, open and closed, with the
+         *     facts to show it: title, description, state, due date, how many issues
+         *     are open and closed, and when it last changed. A repository ignored for
+         *     pull requests, or no longer tracked, is left out. A milestone with no
+         *     open issues is listed with its closed count. The server states facts
+         *     only: whether a milestone is overdue or done is for the caller to
+         *     decide from `dueOn` and the counts.
+         *
+         *     The server keeps the list. It reads each repository's milestones from
+         *     the forge once, then keeps them current, so this request never reads a
+         *     forge. GitHub sends a webhook for a milestone created, edited, closed,
+         *     reopened or deleted, which is applied as it arrives, and for the issues
+         *     in it, which moves the counts after a short delay. Forgejo has no
+         *     webhook for a milestone itself, only for an issue or pull request
+         *     gaining or losing one. Any issue or pull request event of a Forgejo
+         *     repository, and a milestone event, marks its list stale, and the list
+         *     is read again within a minute or two. A Forgejo milestone edited,
+         *     closed or deleted with no issue activity near it is picked up by the
+         *     full read each repository gets about every hour. `forges[].lastReadAt`
+         *     says how recent the list is.
+         *
+         *     `openCount` and `closedCount` count issues only, pull requests not
+         *     included, as the milestone's issues list does.
+         */
+        get: operations["listMilestones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/releases": {
         parameters: {
             query?: never;
@@ -6747,6 +6789,60 @@ export interface components {
              */
             url: string;
         };
+        MilestoneList: {
+            milestones: components["schemas"]["ListedMilestone"][];
+            /** @description Each forge that has a repository on the list or being read. */
+            forges: components["schemas"]["MilestoneForge"][];
+            /**
+             * @description True while a repository's first read has neither finished nor
+             *     failed, so a short list is not mistaken for a repository with no
+             *     milestones.
+             */
+            filling: boolean;
+        };
+        ListedMilestone: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo". */
+            repo: string;
+            /** @description The number in the milestone's own address, as on `Milestone`. */
+            number: number;
+            title: string;
+            /** @description The milestone's description as written, empty when it has none. */
+            description: string;
+            /** @enum {string} */
+            state: "open" | "closed";
+            /**
+             * Format: date
+             * @description The due date as a calendar date, or null when there is none. Show it
+             *     as it is; don't convert it to another timezone.
+             */
+            dueOn: string | null;
+            /** @description Open issues in the milestone, pull requests not counted. */
+            openCount: number;
+            /** @description Closed issues in the milestone, pull requests not counted. */
+            closedCount: number;
+            /** @description The milestone's page on its forge. */
+            url: string;
+            /**
+             * Format: date-time
+             * @description When the forge last changed the milestone or its counts.
+             */
+            updatedAt: string;
+        };
+        MilestoneForge: {
+            forge: components["schemas"]["Forge"];
+            /**
+             * @description False when the dashboard's last refresh couldn't read the forge, or
+             *     a repository's milestones couldn't be read from it.
+             */
+            readable: boolean;
+            /**
+             * Format: date-time
+             * @description When the server last got milestones from this forge, by reading
+             *     them or by webhook. Absent when it never has.
+             */
+            lastReadAt?: string;
+        };
         /**
          * @description The numbers for one group of pull requests. `running`, `queued`,
          *     `failed`,
@@ -10848,6 +10944,59 @@ export interface operations {
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically, and no earlier read is kept. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMilestones: {
+        parameters: {
+            query?: {
+                forge?: components["schemas"]["Forge"];
+                /** @description "owner/repo". Only that repository's milestones. */
+                repository?: string;
+                /** @description Only milestones in this state. Both when absent. */
+                state?: "open" | "closed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every matching milestone, ordered by repository, then number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneList"];
+                };
+            };
+            /** @description A parameter isn't one of the values above. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The stored list could not be read. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
