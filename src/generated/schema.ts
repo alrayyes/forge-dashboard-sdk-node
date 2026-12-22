@@ -4754,6 +4754,34 @@ export interface components {
              *     branch isn't checked; in an issue it is a `mentions`.
              */
             references: components["schemas"]["ItemReference"][];
+            subIssueProgress?: components["schemas"]["SubIssueProgress"];
+            /**
+             * @description The issue's sub-issues, open and closed, at most the first 50. Left
+             *     out for an issue with none, for a pull request, and on a forge
+             *     without sub-issues (Forgejo). `subIssueProgress` counts all of
+             *     them, so a client says when the list is shorter.
+             */
+            subIssues?: components["schemas"]["IssueLink"][];
+            /**
+             * @description The open issues blocking this one, at most the first 50. A closed
+             *     blocker blocks nothing and is left out. Left out when nothing open
+             *     blocks the issue, for a pull request, and on a forge without issue
+             *     dependencies (Forgejo, for now).
+             */
+            blockers?: components["schemas"]["IssueLink"][];
+        };
+        /**
+         * @description An issue named in another one's dialog: a sub-issue or a blocker, in any
+         *     repository.
+         */
+        IssueLink: {
+            /** @description The issue's repository, as `owner/name`. */
+            repo: string;
+            number: number;
+            title: string;
+            /** @enum {string} */
+            state: "open" | "closed";
+            blockedBy?: components["schemas"]["BlockedBy"];
         };
         /** @description One issue or pull request that is related to the item whose details were asked for. */
         ItemReference: {
