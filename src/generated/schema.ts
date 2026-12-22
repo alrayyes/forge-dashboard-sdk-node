@@ -5793,6 +5793,12 @@ export interface components {
              *     than the truth.
              */
             lastCommentAt?: string;
+            /** @description The login of whoever wrote the newest comment, the one `lastCommentAt` dates. Absent when there is no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet. */
+            lastCommentBy?: string;
+            /** @description Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false. */
+            lastCommentIsMe?: boolean;
+            /** @description How many comments the pull request has, conversation and review together (the review ones from the first 30 threads). Absent where the forge doesn't say who wrote the newest one (Forgejo today), so a client must not read it as zero. */
+            commentCount?: number;
             /**
              * @description The issues the pull request will close when it merges. Always
              *     present, and empty when there are none. On GitHub it is the
