@@ -5481,6 +5481,30 @@ export interface components {
              * @description The sum of `bytes` over `owners`.
              */
             ownersBytes: number;
+            /** @description The caches kept on disk, such as the resized thumbnails. Their bytes are not memory and are not in `ownersBytes`. Empty when none is configured. */
+            diskCaches: components["schemas"]["DiskCache"][];
+        };
+        DiskCache: {
+            /** @description Which cache, such as `thumbnails`. */
+            name: string;
+            /** @description False when the cache is off or its directory could not be used, so requests go without it. */
+            enabled: boolean;
+            /** @description How many files it holds. */
+            entries: number;
+            /**
+             * Format: int64
+             * @description What those files take on disk.
+             */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description The cap it evicts down to, least recently used first.
+             */
+            maxBytes: number;
+            /** @description Lookups it answered since the server started. */
+            hits: number;
+            /** @description Lookups it could not answer since the server started. */
+            misses: number;
         };
         ForgeApiStats: {
             /**
