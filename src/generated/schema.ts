@@ -2414,6 +2414,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the server holds in memory
+         * @description Reports the Go runtime's memory figures and the size of each large
+         *     in-memory store, so a memory reading can be traced to what holds it.
+         *
+         *     `runtime` is read from `runtime/metrics`: the live heap after the
+         *     last collection, heap objects, the heap in use and released, stacks,
+         *     collections finished, the latest pause and the soft limit.
+         *     `headroomBytes` is the heap in use less the live heap, the part
+         *     a collection could still free or that is lost to span slack.
+         *     `residentBytes` bounds what the runtime keeps in physical memory.
+         *
+         *     `owners` lists the large stores the server keeps, biggest first, each
+         *     with its entry count and bytes. A store counted exactly says so with
+         *     `approximate: false`. Others are estimates from a size per entry, and
+         *     compare against `heapLiveBytes` to see how much the list explains.
+         *     Stores of other packages that are not listed are part of the gap.
+         *
+         *     The reading is of memory the process already has. It forces no
+         *     collection and calls no forge.
+         */
+        get: operations["getMemoryStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/webhook-facts": {
         parameters: {
             query?: never;
@@ -5296,6 +5333,112 @@ export interface components {
             field: string;
             /** @description How many comparisons of it differed. */
             differed: number;
+        };
+        /** @description The Go runtime's memory figures, read from `runtime/metrics`. */
+        MemoryRuntime: {
+            /**
+             * Format: int64
+             * @description The heap the last collection found reachable. Compare the owners against this.
+             */
+            heapLiveBytes: number;
+            /**
+             * Format: int64
+             * @description Objects on the heap, live or not yet swept.
+             */
+            heapObjects: number;
+            /**
+             * Format: int64
+             * @description Heap spans in use: objects plus the space left in those spans.
+             */
+            heapInUseBytes: number;
+            /**
+             * Format: int64
+             * @description Heap memory the runtime holds and has not returned to the system.
+             */
+            heapFreeBytes: number;
+            /**
+             * Format: int64
+             * @description Heap memory handed back to the system.
+             */
+            heapReleasedBytes: number;
+            /**
+             * Format: int64
+             * @description The heap size at which the next collection starts.
+             */
+            heapGoalBytes: number;
+            /**
+             * Format: int64
+             * @description `heapInUseBytes` less `heapLiveBytes`: garbage waiting for a collection plus span slack. The heap holds this much beyond live data.
+             */
+            headroomBytes: number;
+            /**
+             * Format: int64
+             * @description Memory used by goroutine and thread stacks.
+             */
+            stackBytes: number;
+            /**
+             * Format: int64
+             * @description The rest of what the runtime mapped: its own metadata, profiling and bookkeeping.
+             */
+            otherSysBytes: number;
+            /**
+             * Format: int64
+             * @description Everything the runtime has mapped, released memory included.
+             */
+            totalSysBytes: number;
+            /**
+             * Format: int64
+             * @description `totalSysBytes` less `heapReleasedBytes`: an upper bound on what the runtime keeps in physical memory, to set beside the container's own reading.
+             */
+            residentBytes: number;
+            /**
+             * Format: int64
+             * @description Collections finished since the process started.
+             */
+            gcCycles: number;
+            /**
+             * Format: int64
+             * @description The Go soft memory limit, 0 when there is none.
+             */
+            softLimitBytes: number;
+            /** @description The stop-the-world time of the latest collection, in seconds. */
+            lastGcPauseSeconds: number;
+            /**
+             * Format: date-time
+             * @description When the latest collection finished. The zero time before the first.
+             */
+            lastGcAt: string;
+            /**
+             * Format: int64
+             * @description The GC target percentage. Negative when collection by growth is off.
+             */
+            gogcPercent: number;
+        };
+        /** @description One large in-memory store. */
+        MemoryOwner: {
+            /** @description Which store, such as `snapshot`, `job_logs` or `images`. */
+            name: string;
+            /** @description How many items the store holds. */
+            entries: number;
+            /**
+             * Format: int64
+             * @description What the store holds, in bytes.
+             */
+            bytes: number;
+            /** @description True when `bytes` is an estimate, false when it is counted exactly. */
+            approximate: boolean;
+        };
+        MemoryStats: {
+            /** Format: date-time */
+            generatedAt: string;
+            runtime: components["schemas"]["MemoryRuntime"];
+            /** @description The large in-memory stores, biggest first. */
+            owners: components["schemas"]["MemoryOwner"][];
+            /**
+             * Format: int64
+             * @description The sum of `bytes` over `owners`.
+             */
+            ownersBytes: number;
         };
         ForgeApiStats: {
             /**
@@ -11659,6 +11802,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForgeApiStats"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMemoryStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The memory figures and owners at this moment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryStats"];
                 };
             };
             /** @description No valid session cookie was presented. */
