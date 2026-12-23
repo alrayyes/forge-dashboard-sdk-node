@@ -4451,6 +4451,11 @@ export interface components {
             title: string;
             /** Format: uri */
             url: string;
+            /**
+             * @description The releases whose notes name this issue, oldest first, as on `Issue`.
+             *     Always present, and empty when none does.
+             */
+            shippedIn: components["schemas"]["ShippedRelease"][];
             housekeeping: boolean;
             author: string;
             authorAvatarUrl: string;
@@ -4654,6 +4659,29 @@ export interface components {
              *     app can't identify. Never an empty string.
              */
             releaseNotes: null | components["schemas"]["DetailsBody"];
+            /**
+             * @description The releases whose notes name this pull request, oldest first, so the
+             *     first is the one that shipped it and the rest are backports. A
+             *     reference is a `#NUMBER`, an `owner/repo#NUMBER` or a link to it
+             *     on the same forge. Always present, and empty when no release names
+             *     it yet. Read from the releases the server already holds, never from
+             *     a forge read of its own.
+             */
+            shippedIn: components["schemas"]["ShippedRelease"][];
+        };
+        /** @description A release that names an issue or pull request in its notes. */
+        ShippedRelease: {
+            tag: string;
+            /** @description The release title. Empty when the forge has none. */
+            name: string;
+            /**
+             * Format: uri
+             * @description The release page on the forge.
+             */
+            url: string;
+            /** Format: date-time */
+            publishedAt: string;
+            prerelease: boolean;
         };
         Releases: {
             releases: components["schemas"]["PublishedRelease"][];
@@ -4803,6 +4831,15 @@ export interface components {
              *     `pullRequest`.
              */
             closeReasonSupported: boolean;
+            /**
+             * @description The releases whose notes name this item, oldest first, so the
+             *     first is the one that shipped it and the rest are backports. A
+             *     reference is a `#NUMBER`, an `owner/repo#NUMBER` or a link to it
+             *     on the same forge. Always present, and empty when no release names
+             *     it yet. Read from the releases the server already holds, never from
+             *     a forge read of its own.
+             */
+            shippedIn: components["schemas"]["ShippedRelease"][];
             pullRequest?: components["schemas"]["IssuePullRequest"];
             description: components["schemas"]["DetailsBody"];
             /** @description The conversation, oldest first, at most the first 50. */
@@ -5887,6 +5924,14 @@ export interface components {
              */
             closesIssues: components["schemas"]["ClosingIssue"][];
             /**
+             * @description The releases whose notes name this pull request, oldest first, so the
+             *     first is the one that shipped it and the rest are backports. Always
+             *     present, and empty when no release names it yet. Read from the
+             *     releases the server already holds, never from a forge read of its
+             *     own.
+             */
+            shippedIn: components["schemas"]["ShippedRelease"][];
+            /**
              * @description The issues the title or description references with a keyword,
              *     work on a ticket that stays open: `Refs`, `Ref`, `Related to`,
              *     `See` or `Part of`, with an optional colon, then `#NUMBER` or
@@ -6684,6 +6729,14 @@ export interface components {
              *     as in `linkedPullRequests`.
              */
             referencedByPullRequests: components["schemas"]["LinkedPullRequest"][];
+            /**
+             * @description The releases whose notes name this issue, oldest first, so the
+             *     first is the one that shipped it and the rest are backports. Always
+             *     present, and empty when no release names it yet. Read from the
+             *     releases the server already holds, never from a forge read of its
+             *     own.
+             */
+            shippedIn: components["schemas"]["ShippedRelease"][];
             /**
              * @description True for an issue a bot keeps open and rewrites, Renovate's
              *     "Dependency Dashboard", which is not work for a person. The
