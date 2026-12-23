@@ -7573,6 +7573,15 @@ export interface components {
                 tag?: string;
                 sha: string;
             };
+            /**
+             * @description How many commits the default branch holds beyond what the
+             *     environment runs: the deployed commit, or for a failed deployment
+             *     the one still live (`live`). Absent when the environment is on the
+             *     head, when nothing is known to be live and when the forge couldn't
+             *     compare, so a client never shows a missing count as zero. Compared
+             *     again only when either commit moves.
+             */
+            behind?: number;
         };
         /**
          * @description Every default branch the page lists, in no particular order. There is
