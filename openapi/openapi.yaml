@@ -3219,6 +3219,11 @@ paths:
         The page filters the list itself by forge, repository, title, author
         and label, with the fields each item carries.
 
+        Issues of a repository ignored for issues are left out, as are the ones
+        the saved issue settings (ignored titles, the Dependency Dashboard)
+        hide from the open issues. They're still kept, so they come back once
+        the setting changes.
+
         The list is kept by the server and grows by reading only what closed
         since the last read, so this request never reads a forge. An issue
         that closed again after a reopen carries its latest close. An issue
@@ -5596,6 +5601,18 @@ components:
           description: |
             The name of the linked Forgejo account, or an empty string when
             none is linked. Never a token.
+        forgejoAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            Where the linked Forgejo account's picture is, as the instance gave
+            it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+            account is linked, and until the address has been read.
+        githubAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            `forgejoAvatarUrl` for the linked GitHub account.
         renovateRebaseLabel:
           type: string
           description: |
@@ -5759,6 +5776,18 @@ components:
           type: string
         forgejoLogin:
           type: string
+        forgejoAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            Where the linked Forgejo account's picture is, as the instance gave
+            it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+            account is linked, and until the address has been read.
+        githubAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            `forgejoAvatarUrl` for the linked GitHub account.
         webhookConfigured:
           type: boolean
           description: |
