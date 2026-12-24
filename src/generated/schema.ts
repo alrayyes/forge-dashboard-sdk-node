@@ -1705,6 +1705,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pull-requests/closed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pull requests closed in the last 90 days
+         * @description Every pull request the dashboard has read that was merged or closed
+         *     within `windowDays` days, from every connected forge, newest close
+         *     first. Bot and release pull requests are included. Each item keeps its
+         *     own `createdAt`, `closedAt` and `mergedAt`, so a reader can work out
+         *     the time to merge, or count merges on a given day, without another
+         *     request.
+         *
+         *     The list is kept by the server. It grows from `closed` webhook
+         *     deliveries, and by reading only what changed since the last read, so
+         *     this request never reads a forge. One that is open again is gone from
+         *     the list until it closes once more. Anything that closed more than
+         *     `windowDays` days ago is dropped. A repository ignored for pull
+         *     requests, or no longer listed by the dashboard, is left out.
+         *
+         *     `filling` is true while a forge's first read of the window is still
+         *     running, so a list that looks short is not mistaken for a quiet period.
+         *
+         *     The list can be long, so the reply carries an `ETag`. Send it back as
+         *     `If-None-Match` and an unchanged list answers 304 with no body.
+         */
+        get: operations["listClosedPullRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/references/states": {
         parameters: {
             query?: never;
@@ -4997,6 +5035,46 @@ export interface components {
          * @enum {string}
          */
         MergeStatus: "mergeable" | "conflicting" | "blocked" | "checking" | "unstable" | "unknown";
+        ClosedPullRequests: {
+            /**
+             * @description How many days back closed pull requests are kept.
+             * @example 90
+             */
+            windowDays: number;
+            /**
+             * @description True while a forge's first read of the window has not finished, so
+             *     `items` may be missing pull requests that closed inside it.
+             */
+            filling: boolean;
+            /** @description Newest close first. */
+            items: components["schemas"]["ClosedPullRequest"][];
+        };
+        ClosedPullRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description The repository as "owner/name". */
+            repo: string;
+            number: number;
+            /** @description Untrusted text from the forge. */
+            title: string;
+            url: string;
+            author: string;
+            /** @description Empty where the forge supplies none. */
+            authorAvatarUrl: string;
+            labels: components["schemas"]["Label"][];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the pull request closed. For one reopened and closed again,
+             *     its latest close.
+             */
+            closedAt: string;
+            /**
+             * Format: date-time
+             * @description When it merged. Null for one closed without merging.
+             */
+            mergedAt: string | null;
+        };
         ClosedIssues: {
             /**
              * @description How many days back closed issues are kept.
@@ -10889,6 +10967,47 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClosedIssues"];
                 };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listClosedPullRequests: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `ETag` of the list already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed pull requests kept so far. */
+            200: {
+                headers: {
+                    /** @description Changes whenever the reply does. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosedPullRequests"];
+                };
+            };
+            /** @description The list is the one `If-None-Match` names. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No valid session cookie or token was presented. */
             401: {
