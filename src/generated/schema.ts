@@ -15,9 +15,10 @@ export interface paths {
          * Which ways of signing in the login page can offer
          * @description Unauthenticated, and never cached (`Cache-Control: no-store`), because
          *     the answer changes the moment a passkey is registered or a forge is
-         *     linked. `passkey` is true once an account holds a passkey.
+         *     linked. `passkey` is true while the owner holds a passkey.
          *     `registrationOpen` is the same fact as `open` on
-         *     GET /api/v1/auth/registration-status. While registration is open,
+         *     GET /api/v1/auth/registration-status, so both it and `passkey` are
+         *     false for an owner with no passkey left. While registration is open,
          *     `oauth` is empty: a forge sign-in must never stand in for the first
          *     passkey.
          *
@@ -69,7 +70,7 @@ export interface paths {
          *
          *     A forge that isn't on offer, for any reason, answers the same 404
          *     `not_available`: not opted in, not linked, no client on this server, or
-         *     no account holds a passkey yet. The same list is on
+         *     the instance has no owner yet. The same list is on
          *     `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
          *     the answer is 429 `rate_limited` with `Retry-After`. One client address
          *     holds at most 20 of them: its next one replaces its own oldest.
@@ -2897,7 +2898,8 @@ export interface components {
             /**
              * @description A stable name for the refusal, present where a client acts on it.
              *     `passkey_required` means the session began with a forge sign-in,
-             *     which can't add a passkey or disconnect a forge.
+             *     which can't disconnect a forge, or add a passkey while one is
+             *     registered.
              *     `stream_unknown` means the stream a watch named is gone, as after
              *     a restart: open a new stream and watch again.
              *     `installation_permission` is a read a GitHub App installation
@@ -3007,9 +3009,9 @@ export interface components {
             url: string;
         };
         AuthMethods: {
-            /** @description True once an account holds a passkey. */
+            /** @description True while the owner holds a passkey. */
             passkey: boolean;
-            /** @description True only when the instance has zero registered users. */
+            /** @description True only when the instance has no owner. */
             registrationOpen: boolean;
             /** @description Forges the owner can sign in with. Empty while registration is open. */
             oauth: components["schemas"]["AuthMethodForge"][];
@@ -3036,9 +3038,9 @@ export interface components {
             displayName: string;
             /**
              * @description How the session began. A `forge` session started with a connected
-             *     forge account and can't add a passkey or disconnect a forge. A
-             *     request with a personal API token and no cookie reports `passkey`,
-             *     since a token can do both.
+             *     forge account and can't disconnect a forge, or add a passkey while one
+             *     is registered. A request with a personal API token and no cookie
+             *     reports `passkey`, since a token can do both.
              * @enum {string}
              */
             kind: "passkey" | "forge";
@@ -3066,12 +3068,6 @@ export interface components {
              *     even if the stored value predates those being refused.
              */
             forgejoUrl: string;
-            /**
-             * @description Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
-             *     and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
-             *     can work at all.
-             */
-            forgejoOAuthConfigured: boolean;
             /**
              * @description Whether a Forgejo account is linked with OAuth. It says only
              *     that one is on file; the access and refresh tokens are never
@@ -3233,7 +3229,6 @@ export interface components {
             githubAppConfigured: boolean;
             githubAppInstalled: boolean;
             forgejoUrl: string;
-            forgejoOAuthConfigured: boolean;
             forgejoOAuthConnected: boolean;
             githubOAuthConfigured: boolean;
             githubOAuthConnected: boolean;
@@ -7742,6 +7737,18 @@ export interface components {
         };
         /** @description The newest finished deployment to one environment of a repository. */
         MainBranchDeployment: {
+            /**
+             * @description Only on a failed deployment. Names this failure to POST /api/v1/needs-you/hide and /unhide. Send it
+             *     back as it is, and don't read anything into it.
+             */
+            hideId?: string;
+            /** @description True while this item is hidden. Absent otherwise. */
+            hidden?: boolean;
+            /**
+             * Format: date-time
+             * @description When the hide ends by itself. Absent when it has no end.
+             */
+            hiddenUntil?: string;
             environment: string;
             /** @enum {string} */
             state: "success" | "failed";
