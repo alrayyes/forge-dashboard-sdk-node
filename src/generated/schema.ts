@@ -870,9 +870,9 @@ export interface paths {
         put?: never;
         /**
          * Arm auto-merge on a pull request, on the signed-in user's behalf
-         * @description Forgejo: this app keeps the intent itself and merges the pull
-         *     request from its background pass once its checks pass (Forgejo's
-         *     own scheduled merge has no way to read its state back). That merge
+         * @description Forgejo: this app keeps the intent itself, instead of scheduling
+         *     the merge on Forgejo, and merges the pull request from its
+         *     background pass once its checks pass. That merge
          *     names the head whose checks it read, so a push in between is not
          *     merged unchecked: the pass tries again later. Nothing is
          *     sent to the forge now. The intent is stored per signed-in user and
@@ -7360,6 +7360,18 @@ export interface components {
              *     on the commit. Empty when the forge didn't say.
              */
             author: string;
+            /**
+             * @description The forge's own avatar URL for the author of this commit, passed
+             *     through unchanged. The page loads it through GET /api/v1/images.
+             *     Empty when the forge gives no picture.
+             */
+            authorAvatarUrl?: string;
+            /**
+             * @description The author's profile page on the forge, built by the server from the
+             *     forge's own web address. Empty when no account matched the commit, so
+             *     a client never has to guess a link from a name.
+             */
+            authorUrl?: string;
             /**
              * Format: date-time
              * @description When the commit was made, or null when the forge didn't say.
