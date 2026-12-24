@@ -220,8 +220,8 @@ export interface paths {
          *     an account already connected, this signs in over that link, with no
          *     disconnect first. The existing link stays until the callback has stored
          *     the new one, so an attempt that is denied, abandoned or fails changes
-         *     nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-         *     `GITHUB_APP_CLIENT_SECRET` on the server; see
+         *     nothing here. Needs a GitHub App with its client ID and secret saved
+         *     in the board; see
          *     `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
          *     the callback sends the browser back to (`SignInReturnTo`). The body is
          *     optional.
@@ -360,15 +360,12 @@ export interface paths {
         };
         /**
          * The GitHub App in effect
-         * @description Facts about the one GitHub App the board uses, never a verdict. An app
-         *     saved in the board comes first, then the server's `GITHUB_APP_*`
-         *     variables, then none (`app: null`). Nothing hardcodes an app.
+         * @description Facts about the one GitHub App the board uses, never a verdict. It is
+         *     the app saved in the board, or none (`app: null`). Nothing hardcodes an
+         *     app.
          *
          *     No secret is ever returned: not the client secret, the private key or
-         *     the webhook secret, whichever way the app came. `app.source` says which
-         *     one is in effect. For a saved app, `app.fallback` is what removing it
-         *     leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
-         *     server has no app either.
+         *     the webhook secret.
          *
          *     `app.active` is whether the running board reads with that app. A saved
          *     or removed app applies at once, with no restart: the reads, installation
@@ -379,29 +376,20 @@ export interface paths {
          *
          *     A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
          *     or another one than the key it was saved with) is not an error here:
-         *     `savedUnreadable` is `true` and `app` is the server's app or `null`.
+         *     `savedUnreadable` is `true` and `app` is `null`.
          *     The board starts without the saved app. `DELETE` removes it, which
          *     recovers; so does setting the key it was saved with.
          *
-         *     `app.name` is read from GitHub (`GET /app`, signed as the app) for the
-         *     server's own app, and so is `app.fallback.name`; a saved app's name
-         *     was read when it was saved. `app.name` is `""` when GitHub could not
-         *     say, and the request still succeeds. The first read for an app, on a
-         *     cold cache, can make this answer wait up to 5 seconds. A name that was
-         *     read is kept for an hour, and a failed read is not repeated for a
-         *     minute. `app.owner` is `""` for the server's own app: its variables
-         *     carry no owner. A client decides the wording and never reads an
+         *     `app.name` and `app.owner` were read when the app was saved, and are
+         *     `""` when unknown. A client decides the wording and never reads an
          *     unknown as a no.
          *     `missingPermissions` lists each permission a saved app has less of
          *     than the board asks for, with the level it has (`none` or `read`).
-         *     The server's app is checked too when the server has its key. Its list
-         *     is read with its name, so it is kept as long as the name is.
          *     Optional ones (`workflows`, `vulnerability_alerts`,
          *     `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
          *     `optional: true`, and a client doesn't warn about them. An empty list
          *     means nothing is missing. It is `null` when permissions could not be
-         *     checked: the server has no key for its app, or GitHub could not be
-         *     asked.
+         *     checked because GitHub could not be asked.
          *     `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
          *
          *     A signed-in browser session only: a personal API token is refused
@@ -452,22 +440,18 @@ export interface paths {
         /**
          * Remove the app saved in the board
          * @description Forgets the saved app with its client secret, private key and webhook
-         *     secret, so the server's `GITHUB_APP_*` variables apply again, or no
-         *     app if there are none. With no saved app it changes nothing and
+         *     secret, which leaves no app. With no saved app it changes nothing and
          *     answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
          *
          *     The answer is `GitHubAppChange`, and the app it reports is in effect
-         *     already: no restart. When the app's ID changes (the server's app is a
-         *     different one, or there is none), or the saved app could not be read,
-         *     the linked GitHub sign-in and the installations belonged to the old
-         *     app and are removed together with it, in one step. `signInRemoved` is
-         *     `true` when a sign-in was linked and is now gone. `revoked` says
-         *     whether GitHub confirmed revoking the sign-in's grant (`false` when it
-         *     refused or could not be reached, so the grant may still be live and is
-         *     worth checking on GitHub; `null` when no revocation was tried: there
-         *     was no sign-in, or no app in effect to revoke it as). Removing a saved
-         *     app that has the server's own ID keeps both, and `signInRemoved` is
-         *     `false`.
+         *     already: no restart. The linked GitHub sign-in and the installations
+         *     belonged to that app and are removed together with it, in one step, also
+         *     when the saved app could not be read. `signInRemoved` is `true` when a
+         *     sign-in was linked and is now gone. `revoked` says whether GitHub
+         *     confirmed revoking the sign-in's grant (`false` when it refused or
+         *     could not be reached, so the grant may still be live and is worth
+         *     checking on GitHub; `null` when no revocation was tried: there was no
+         *     sign-in, or no app in effect to revoke it as).
          *
          *     A 500 means the change may already be applied: the app and its
          *     grants can be gone while a later step, such as rebuilding the
@@ -475,10 +459,8 @@ export interface paths {
          *     it may report `signInRemoved: false` and `revoked: null`, since the
          *     first attempt already removed the sign-in. If a revocation succeeded
          *     and the store then failed, the repeat revokes again with a token
-         *     GitHub no longer knows and answers `revoked: false`. For a saved app
-         *     that could not be read, the revocation runs as the server's own app,
-         *     and GitHub likely refuses it. In both cases the answer errs on the
-         *     cautious side: check the grant on GitHub.
+         *     GitHub no longer knows and answers `revoked: false`. The answer errs
+         *     on the cautious side: check the grant on GitHub.
          *
          *     A signed-in browser session only: a personal API token is refused
          *     with 403.
@@ -3031,10 +3013,9 @@ export interface components {
              */
             githubAppInstalled: boolean;
             /**
-             * @description Whether this server has a GitHub App configured at all
-             *     (server-wide GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY_BASE64 —
-             *     not a saved setting). The Settings page uses this to
-             *     say that GitHub can't be connected with an App when it's false.
+             * @description Whether a GitHub App is saved in the board and in effect. The
+             *     Settings page uses this to say that GitHub can't be connected with
+             *     an App when it's false.
              */
             githubAppConfigured: boolean;
             /**
@@ -3064,8 +3045,7 @@ export interface components {
              */
             forgejoOAuthNeedsSignIn?: boolean;
             /**
-             * @description Whether this server has the GitHub App's OAuth client
-             *     (`GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`), so
+             * @description Whether the GitHub App in effect has an OAuth client, so
              *     `POST /api/v1/connections/github` can work at all.
              */
             githubOAuthConfigured: boolean;
@@ -3314,7 +3294,7 @@ export interface components {
             app: components["schemas"]["GitHubApp"] | null;
             /** @description False when the server has no `ENCRYPTION_KEY`, so no secret can be saved. */
             canSave: boolean;
-            /** @description True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` then shows the server's app, if any. */
+            /** @description True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` is then null. */
             savedUnreadable: boolean;
             /** @description Whether GitHub can be expected to reach the board's address (`RP_ORIGIN`). False for localhost and private addresses. */
             publicAddress: boolean;
@@ -3328,8 +3308,6 @@ export interface components {
             };
         };
         GitHubApp: {
-            /** @enum {string} */
-            source: "saved" | "server";
             /** @description Whether the running board reads with this app now. Saving or removing an app applies at once, so a saved app is active as soon as it is saved. */
             active: boolean;
             /**
@@ -3347,16 +3325,13 @@ export interface components {
             owner: string;
             /** @description The app's page on GitHub, which its owner reaches the settings from; empty when the slug is unknown. */
             settingsUrl: string;
-            /** @description What removing a saved app leaves. Null for a server app, or when the server has none. */
-            fallback: components["schemas"]["GitHubAppFallback"] | null;
             /** @description Null means they could not be checked; an empty list means nothing is missing. */
             missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
             /**
              * @description Each saved installation with the permissions it has not accepted.
              *     GitHub holds a permission the app gained later until an owner of
              *     the installation accepts it, so `missingPermissions` can be empty
-             *     while one organization still lacks a permission. Empty for a
-             *     server app without its key.
+             *     while one organization still lacks a permission.
              */
             installations: components["schemas"]["GitHubAppInstallation"][];
             /**
@@ -3382,14 +3357,6 @@ export interface components {
             accountLogin: string;
             /** @description Null means they could not be checked; an empty list means nothing is missing. */
             missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
-        };
-        GitHubAppFallback: {
-            /** @enum {string} */
-            source: "server";
-            /** Format: int64 */
-            appId: number;
-            /** @description Empty when unknown. */
-            name: string;
         };
         GitHubAppPermission: {
             /** @description GitHub's own name, such as `pull_requests`. */
@@ -3502,7 +3469,7 @@ export interface components {
         SetupGitHub: {
             /** @description Whether this server has the GitHub App's OAuth client. Without it nothing here can start. */
             configured: boolean;
-            /** @description Where the App is installed (`github.com/apps/<slug>/installations/new`). Empty when the server doesn't know the App's slug (`GITHUB_APP_SLUG`). */
+            /** @description Where the App is installed (`github.com/apps/<slug>/installations/new`). Empty when the App's slug is unknown. */
             installUrl: string;
             authorized: boolean;
             /** @description The authorized account's login, or empty. */
