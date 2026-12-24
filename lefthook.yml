@@ -20,6 +20,8 @@ commit-msg:
 pre-push:
   parallel: false
   commands:
+    knip:
+      run: bun run knip
     # The whole history, not the unpushed range: about a second over 302
     # commits, and CI does the same (rules/secrets.md).
     gitleaks:

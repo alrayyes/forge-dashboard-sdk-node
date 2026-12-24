@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "project": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}!", "!test/**!"],
+  // Knip reads `testRunner: "bun"` in stryker.config.mjs as Stryker's own
+  // runner. The one installed is @hughescr/stryker-bun-runner.
+  "ignoreDependencies": ["@stryker-mutator/bun-runner"],
+  // Generated from the OpenAPI spec, and public.
+  "ignoreIssues": { "src/generated/**": ["types"] }
+}
