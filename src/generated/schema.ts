@@ -1681,6 +1681,11 @@ export interface paths {
          *     The page filters the list itself by forge, repository, title, author
          *     and label, with the fields each item carries.
          *
+         *     Issues of a repository ignored for issues are left out, as are the ones
+         *     the saved issue settings (ignored titles, the Dependency Dashboard)
+         *     hide from the open issues. They're still kept, so they come back once
+         *     the setting changes.
+         *
          *     The list is kept by the server and grows by reading only what closed
          *     since the last read, so this request never reads a forge. An issue
          *     that closed again after a reopen carries its latest close. An issue
@@ -3113,6 +3118,18 @@ export interface components {
              */
             forgejoLogin: string;
             /**
+             * Format: uri
+             * @description Where the linked Forgejo account's picture is, as the instance gave
+             *     it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+             *     account is linked, and until the address has been read.
+             */
+            forgejoAvatarUrl?: string;
+            /**
+             * Format: uri
+             * @description `forgejoAvatarUrl` for the linked GitHub account.
+             */
+            githubAvatarUrl?: string;
+            /**
              * @description The label Renovate's own rebase/retry trigger listens for on
              *     a repo (Renovate's own `rebaseLabel` config option — genuinely
              *     per-repo configurable, so this is a user-set override rather
@@ -3226,6 +3243,18 @@ export interface components {
             githubSignInEnabled?: boolean;
             githubLogin: string;
             forgejoLogin: string;
+            /**
+             * Format: uri
+             * @description Where the linked Forgejo account's picture is, as the instance gave
+             *     it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+             *     account is linked, and until the address has been read.
+             */
+            forgejoAvatarUrl?: string;
+            /**
+             * Format: uri
+             * @description `forgejoAvatarUrl` for the linked GitHub account.
+             */
+            githubAvatarUrl?: string;
             /**
              * @description Whether this user's webhook token and secret exist. They are
              *     created the first time the Settings page reads
