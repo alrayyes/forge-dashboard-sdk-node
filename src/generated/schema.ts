@@ -715,6 +715,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/repos/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the default for one per-repo automation control
+         * @description Sets what a repo with no choice of its own follows, for automatic
+         *     branch updates or for rebasing bot pull requests, including repos the
+         *     dashboard first sees later. A repo that keeps its own choice is not
+         *     changed, even when that choice now equals the default. A repo whose
+         *     pull requests are ignored is never turned on by a default, and on a
+         *     forge where rebasing bot pull requests is locked a follower stays off
+         *     until the lock lifts. Both defaults start off on a new install.
+         */
+        put: operations["setRepoDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/repos/auto-update-branch/enable": {
         parameters: {
             query?: never;
@@ -730,8 +756,11 @@ export interface paths {
          *     behind its base branch gets updated automatically from then on, the same as clicking
          *     "Update branch" would, except that a Dependabot pull request gets
          *     its rebase comment and a Renovate one its rebase label instead, and
-         *     a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-         *     is a no-op, not an error.
+         *     a release-please pull request follows only its own switch. A value
+         *     equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+         *     repo's own, so the repo follows the default again; a different one is.
+         *     A repo whose pull requests are ignored keeps "on" as its own.
+         *     Idempotent: enabling an already-enabled repo is a no-op, not an error.
          */
         post: operations["enableAutoUpdateBranch"];
         delete?: never;
@@ -751,9 +780,10 @@ export interface paths {
         put?: never;
         /**
          * Turn off automatic branch updates for one tracked repo
-         * @description The reverse of POST /api/v1/repos/auto-update-branch/enable.
-         *     Idempotent: disabling a repo that was never enabled is a no-op,
-         *     not an error.
+         * @description The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+         *     turned off while the default is on keeps that as its own choice;
+         *     otherwise it follows the default again. Idempotent: disabling a repo
+         *     that was never enabled is a no-op, not an error.
          */
         post: operations["disableAutoUpdateBranch"];
         delete?: never;
@@ -779,8 +809,10 @@ export interface paths {
          *     rebase label. It is never given a generic branch update or a pushed
          *     commit. Human, draft and release-please pull requests are not
          *     touched, and a choice made on one pull request still wins. Works
-         *     with or without automatic branch updates on the repo. Idempotent:
-         *     enabling an already-enabled repo is a no-op, not an error.
+         *     with or without automatic branch updates on the repo. A value equal
+         *     to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+         *     own, except on an ignored repo or a forge where the control is locked.
+         *     Idempotent: enabling an already-enabled repo is a no-op, not an error.
          */
         post: operations["enableRebaseBots"];
         delete?: never;
@@ -800,8 +832,10 @@ export interface paths {
         put?: never;
         /**
          * Stop rebasing Dependabot and Renovate pull requests for one tracked repo
-         * @description The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-         *     disabling a repo that was never enabled is a no-op, not an error.
+         * @description The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+         *     off while the default is on keeps that as its own choice; otherwise it
+         *     follows the default again. Idempotent: disabling a repo that was never
+         *     enabled is a no-op, not an error.
          */
         post: operations["disableRebaseBots"];
         delete?: never;
@@ -5039,6 +5073,22 @@ export interface components {
             url?: string;
         };
         /**
+         * @description The value of each per-repo automation control for a repo with no
+         *     choice of its own (PUT /api/v1/repos/defaults).
+         */
+        RepoDefaults: {
+            autoUpdateBranch: boolean;
+            rebaseBots: boolean;
+        };
+        RepoDefaultRequest: {
+            /**
+             * @description Which control.
+             * @enum {string}
+             */
+            setting: "autoUpdateBranch" | "rebaseBots";
+            enabled: boolean;
+        };
+        /**
          * @description A pull request's mergeable/blocked state, as coarse as every forge
          *     this service talks to can agree on. "blocked" covers anything
          *     stopping a merge that isn't confirmed to be a real conflict —
@@ -7307,6 +7357,7 @@ export interface components {
             pullRequests: components["schemas"]["PullRequest"][];
             issues: components["schemas"]["Issue"][];
             repos: components["schemas"]["RepoStatus"][];
+            repoDefaults: components["schemas"]["RepoDefaults"];
             /**
              * @description Why the automatic webhook pass creates no hook on any repo: the
              *     dashboard's public origin (RP_ORIGIN) is not a full URL, is plain
@@ -7983,16 +8034,24 @@ export interface components {
              */
             failingForGood?: boolean;
             /**
-             * @description Whether the signed-in user has turned on rebasing bot pull
-             *     requests for this repo. A behind Dependabot or Renovate pull
+             * @description Whether this repo keeps a choice of its own for automatic branch
+             *     updates, rather than following `repoDefaults`. It says nothing
+             *     about whether the two differ.
+             */
+            autoUpdateBranchOwn: boolean;
+            /** @description The same for rebasing bot pull requests. */
+            rebaseBotsOwn: boolean;
+            /**
+             * @description Whether rebasing bot pull requests is on for this repo: its own
+             *     choice, else the default. A behind Dependabot or Renovate pull
              *     request gets the bot's own rebase, whatever the repo's
              *     automatic branch update setting says. Human, draft and
              *     release-please pull requests are not covered.
              */
             rebaseBots: boolean;
             /**
-             * @description Whether the signed-in user has turned on automatic branch
-             *     updates for this repo — any of its pull requests the
+             * @description Whether automatic branch updates are on for this repo (its own
+             *     choice, else the default) — any of its pull requests the
              *     background refresh finds behind its base branch gets updated
              *     the same way a manual "Update branch" click would. A
              *     Dependabot pull request gets its own rebase comment instead,
@@ -8952,6 +9011,55 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setRepoDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepoDefaultRequest"];
+            };
+        };
+        responses: {
+            /** @description The default is set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request body wasn't valid JSON, `setting` wasn't a known control, or `enabled` was missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server couldn't write its own settings. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
