@@ -1,5 +1,16 @@
 # Changelog
 
+## [57.0.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v56.3.0...v57.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **spec:** forge-dashboard's spec removed or narrowed something a client may depend on:
+
+### Features
+
+* **spec:** regenerate types from forge-dashboard openapi.yaml ([#1045](https://github.com/alrayyes/forge-dashboard-sdk-node/issues/1045)) ([3455630](https://github.com/alrayyes/forge-dashboard-sdk-node/commit/34556306b64f8fb96f96abce3c8078d58e3c4220))
+
 ## [56.3.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v56.2.0...v56.3.0) (2026-12-24)
 
 
