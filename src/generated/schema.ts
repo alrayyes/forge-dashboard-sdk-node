@@ -7469,6 +7469,16 @@ export interface components {
              */
             deployments?: components["schemas"]["MainBranchDeployment"][];
             /**
+             * @description Releases the dashboard takes to be published to PyPI (type `pypi`)
+             *     or Packagist (type `composer`), inferred from a successful
+             *     deployment to an environment named `pypi` or `packagist` of a
+             *     release's tag or commit. It is a guess: the deployment may not have
+             *     published anything. Among the newest 50 deployments and 30 releases.
+             *     Absent when there are none, when the read was refused and for a
+             *     Forgejo row. Read with the deployments, so it costs no forge request.
+             */
+            registryReleases?: components["schemas"]["PublishedPackage"][];
+            /**
              * Format: date-time
              * @description Set when this row is the last known one because its forge, its
              *     installation or its repository couldn't be read, or the rate limit
@@ -7549,6 +7559,34 @@ export interface components {
              *     text itself is never part of the stream.
              */
             listReadAt?: string;
+        };
+        /**
+         * @description One version of a package a repository published, as a webhook delivery
+         *     said. Nothing of the delivery beyond these fields is kept. A release
+         *     inferred from a deployment (`registryReleases`) has the same shape.
+         */
+        PublishedPackage: {
+            forge: components["schemas"]["Forge"];
+            /** @description The repository, as owner/name. */
+            fullName: string;
+            /** @description The registry's own word in lower case, such as npm, container, maven, nuget or rubygems. */
+            type: string;
+            /**
+             * @description The package's name. A pill shows only the type, and the name goes in
+             *     its link's accessible name. Empty on an inferred release whose
+             *     registry address is unknown.
+             */
+            name: string;
+            /** @description The version published. For a container image, the tag. */
+            version: string;
+            /**
+             * @description The package's page on the forge, or on pypi.org or packagist.org for
+             *     an inferred release. Always an http or https address, absent when
+             *     none is known.
+             */
+            url?: string;
+            /** Format: date-time */
+            at: string;
         };
         /**
          * @description Whether a workflow run on a pull request's head commit waits for
