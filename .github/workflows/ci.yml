@@ -110,6 +110,12 @@ jobs:
         run: bun x @biomejs/biome check .
       - name: sort-package-json --check
         run: bun x sort-package-json --check
+      - name: knip
+        run: bun run knip
+      # Report only: it lists code nothing but tests reach and never fails on a
+      # finding. A broken run still fails the job.
+      - name: knip --production (report only)
+        run: bun run knip:production
 
   build:
     runs-on: ubuntu-latest
