@@ -3440,6 +3440,16 @@ export interface components {
             signInRemoved: boolean;
             /** @description Whether the old grant was revoked; null when no revocation was tried. */
             revoked: boolean | null;
+            /**
+             * @description Present on a save that asked for the webhook when GitHub did not take
+             *     it; the app is saved all the same. A fixed category, never GitHub's
+             *     own words, since those can echo the private key. `bad_credentials`:
+             *     GitHub did not accept the key or App ID (401). `not_found`: GitHub
+             *     did not find the app or refused it (403, 404). `unavailable`: GitHub
+             *     failed (5xx). `network`: GitHub did not answer. `other`: anything
+             *     else. A client treats a value it doesn't know as `other`.
+             */
+            webhookFailure?: string;
         };
         VerifyForgejoInstanceRequest: {
             /**
