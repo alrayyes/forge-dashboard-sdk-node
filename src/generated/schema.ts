@@ -240,7 +240,8 @@ export interface paths {
          *     all the same and the answer is 200 with `revoked: false`; nothing is
          *     retried. Forgejo, the webhook token and secret, and the choices made per
          *     repository stay. The App stays installed on GitHub and webhooks
-         *     registered there stay too. Passkey sign-in is unaffected.
+         *     registered there stay too. Passkey sign-in is unaffected. A link
+         *     allowed to sign in can't be disconnected while it is the only way in.
          */
         delete: operations["disconnectGitHub"];
         options?: never;
@@ -425,7 +426,8 @@ export interface paths {
          *     revocation still makes the change (`revoked: false`). Saving the same
          *     `appId` again, with a new secret or key, keeps the sign-in and the
          *     installations. The webhook secret already saved for the same app is
-         *     kept.
+         *     kept. Another `appId` is refused with 409 while the GitHub sign-in is
+         *     the only way in.
          *
          *     A 500 means the change may already be applied: the app can be saved
          *     and in effect while a later step failed. Read `GET` to see, and send
@@ -453,6 +455,8 @@ export interface paths {
          *     could not be reached, so the grant may still be live and is worth
          *     checking on GitHub; `null` when no revocation was tried: there was no
          *     sign-in, or no app in effect to revoke it as).
+         *
+         *     Refused with 409 while that sign-in is the only way in.
          *
          *     A 500 means the change may already be applied: the app and its
          *     grants can be gone while a later step, such as rebuilding the
@@ -519,6 +523,10 @@ export interface paths {
          *     `GET /api/v1/connections/github/app`); otherwise the webhook is
          *     inactive and nothing else changes.
          *
+         *     Refused while an app is in effect and its GitHub sign-in is the only
+         *     way in, since the new app would end it: better here than after the app
+         *     exists on GitHub.
+         *
          *     Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
          *     A signed-in browser session only: a personal API token is refused
          *     with 403.
@@ -568,6 +576,8 @@ export interface paths {
          *     Where the browser goes was fixed when the attempt started
          *     (`returnTo`); nothing in this request can change it. A `setup` attempt
          *     goes to `/setup`, a `settings` one to `/settings.html#connections`.
+         *     `error=last_way_in` means the new app would end the only way to sign
+         *     in, so it was not stored: it exists on GitHub only.
          *     A state that is missing, unknown, used, expired or another session's
          *     goes to `/setup?error=app_invalid_state`, and the app is not touched.
          *     Any other failure stores nothing and goes to the page the attempt
@@ -2932,8 +2942,11 @@ export interface components {
             /**
              * @description A stable name for the refusal, present where a client acts on it.
              *     `passkey_required` means the session began with a forge sign-in,
-             *     which can't disconnect a forge, or add a passkey while one is
-             *     registered.
+             *     which can't disconnect a forge, add a passkey while one is
+             *     registered, or remove the last one.
+             *     `last_way_in` means the change would leave no way to sign in, and
+             *     `ways_in_unreadable` that the ways in couldn't be read, so the
+             *     change is worth trying again.
              *     `stream_unknown` means the stream a watch named is gone, as after
              *     a restart: open a new stream and watch again.
              *     `installation_permission` is a read a GitHub App installation
@@ -3071,9 +3084,14 @@ export interface components {
             username: string;
             displayName: string;
             /**
+             * @description The name of the forge a `forge` session started with, to show as it
+             *     is. Absent for a passkey session.
+             */
+            signedInWith?: string;
+            /**
              * @description How the session began. A `forge` session started with a connected
-             *     forge account and can't disconnect a forge, or add a passkey while one
-             *     is registered. A request with a personal API token and no cookie
+             *     forge account and can't disconnect a forge or add a passkey while one
+             *     is registered, or remove the last passkey. A request with a personal API token and no cookie
              *     reports `passkey`, since a token can do both.
              * @enum {string}
              */
@@ -8508,10 +8526,35 @@ export interface operations {
                 };
             };
             /**
-             * @description The session began with a forge sign-in, which can't disconnect a forge. The
-             *     error's `code` is `passkey_required`: sign in with a passkey first.
+             * @description The session began with a forge sign-in and a passkey is registered,
+             *     so it can't disconnect a forge. The error's `code` is
+             *     `passkey_required`: sign in with a passkey first.
              */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description It is the only way to sign in (`code` `last_way_in`): add a passkey or
+             *     allow another account first. Nothing was changed.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description The other ways to sign in couldn't be read (`code`
+             *     `ways_in_unreadable`). Nothing was changed; try again.
+             */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8682,7 +8725,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The server has no `ENCRYPTION_KEY`, so a secret can't be stored. Nothing was saved. */
+            /**
+             * @description The server has no `ENCRYPTION_KEY`, so a secret can't be stored, or
+             *     another app would end the only way to sign in (`code` `last_way_in`).
+             *     Nothing was saved.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8702,6 +8749,18 @@ export interface operations {
             };
             /** @description GitHub could not be reached or answered something unexpected, so the app was not checked. Nothing was saved. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description The other ways to sign in couldn't be read (`code`
+             *     `ways_in_unreadable`). Nothing was changed; try again.
+             */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8747,8 +8806,32 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /**
+             * @description It is the only way to sign in (`code` `last_way_in`): add a passkey or
+             *     allow another account first. Nothing was changed.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The change may already be applied. Send the request again. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description The other ways to sign in couldn't be read (`code`
+             *     `ways_in_unreadable`). Nothing was changed; try again.
+             */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8807,7 +8890,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The server has no `ENCRYPTION_KEY`, so the app's secrets could not be stored. */
+            /**
+             * @description The server has no `ENCRYPTION_KEY`, so the app's secrets could not be
+             *     stored, or a new app would end the only way to sign in (`code`
+             *     `last_way_in`).
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8818,6 +8905,18 @@ export interface operations {
             };
             /** @description The webhook address could not be prepared, or this server was built without a way to create a GitHub App. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /**
+             * @description The other ways to sign in couldn't be read (`code`
+             *     `ways_in_unreadable`). Nothing was changed; try again.
+             */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
