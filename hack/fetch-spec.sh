@@ -6,5 +6,5 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 sha=$(cat openapi/SPEC_COMMIT)
-curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/alrayyes/forge-dashboard/${sha}/api/openapi.sdk.yaml" \
+curl -fsSL --retry 6 --retry-max-time 120 --retry-all-errors "https://raw.githubusercontent.com/alrayyes/forge-dashboard/${sha}/api/openapi.sdk.yaml" \
   -o openapi/openapi.yaml
