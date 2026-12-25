@@ -1267,6 +1267,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pull-requests/auto-update/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a failed automatic branch update
+         * @description Ends the wait that follows a failed automatic branch update and runs
+         *     the automatic update again at once. The 202 comes back before the forge
+         *     has answered. The outcome arrives on the dashboard stream:
+         *     `autoUpdate.failure` goes when the update is accepted, and carries the
+         *     new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+         *     updates have been turned off for the pull request meanwhile. A rebase
+         *     asked of Dependabot or Renovate records no failure, so there is nothing
+         *     to retry for it (409).
+         */
+        post: operations["retryPullRequestAutoUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pull-requests/auto-update": {
         parameters: {
             query?: never;
@@ -10308,6 +10335,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retryPullRequestAutoUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PullRequestActionRequest"];
+            };
+        };
+        responses: {
+            /** @description The update is being tried again. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The request body wasn't valid JSON, `forge` wasn't a known forge,
+             *     `fullName` wasn't "owner/repo", or `number` wasn't positive.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The dashboard doesn't hold that pull request. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The pull request has no failed automatic update to retry. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
                 };
             };
         };
