@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs hack/fetch-spec.sh against a local server that fails the first request.
+# Runs hack/fetch-spec.sh against a local server that fails the first request,
+# and checks that its retries would outlast a longer outage.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp=$(mktemp -d)
@@ -37,11 +38,13 @@ PY
 mkdir "$tmp/bin"
 cat >"$tmp/bin/curl" <<'FAKE'
 #!/usr/bin/env bash
+printf '%s\n' "$@" >"$CURL_ARGS"
 exec "$REAL_CURL" "${@//https:\/\/raw.githubusercontent.com/$SPEC_HOST}"
 FAKE
 chmod +x "$tmp/bin/curl"
 REAL_CURL=$(command -v curl)
-export REAL_CURL
+CURL_ARGS="$tmp/args"
+export REAL_CURL CURL_ARGS
 
 failures=0
 # check <name> <how the first request fails>
@@ -70,5 +73,21 @@ check() {
 
 check "retries after a 503" 503
 check "retries after a dropped connection" drop
+
+# Waiting out a real outage would take over a minute, so this reads the options
+# curl got. Without --retry-delay it waits 1s, then twice as long every time:
+# 2^retries - 1 seconds in all.
+option() {
+  awk -v name="$1" 'found { print; exit } $0 == name { found = 1 }' "$CURL_ARGS"
+}
+retries=$(option --retry)
+limit=$(option --retry-max-time)
+if ! grep -qx -- --retry-delay "$CURL_ARGS" &&
+  [ $(((1 << ${retries:-0}) - 1)) -ge 60 ] && [ "${limit:-60}" -ge 60 ]; then
+  echo "ok - keeps retrying for at least a minute"
+else
+  echo "not ok - keeps retrying for at least a minute"
+  failures=$((failures + 1))
+fi
 
 [ "$failures" -eq 0 ]
