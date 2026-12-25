@@ -226,6 +226,11 @@ export interface paths {
          *     `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
          *     the callback sends the browser back to (`SignInReturnTo`). The body is
          *     optional.
+         *
+         *     The browser holding setup for `github`
+         *     (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+         *     App it entered or one saved before. The sign-in goes back to `setup`
+         *     whatever `returnTo` says.
          */
         post: operations["startGitHubConnection"];
         /**
@@ -289,6 +294,14 @@ export interface paths {
          *     was started. A disconnect that lands while the code is being exchanged
          *     wins too: nothing is stored, and the browser goes to the page the
          *     sign-in was started from with `invalid_state`.
+         *
+         *     For the browser holding setup for `github`, it finishes the sign-in
+         *     started in that hold, and no other: the account becomes the owner, the
+         *     app kept aside is saved and applied, sign-in by GitHub is turned on,
+         *     a session starts and the hold ends. On an error the board still has no
+         *     owner and the hold stays. If the app kept aside was asked to have a
+         *     webhook, it is set then; when that fails the browser goes to
+         *     `/setup?webhook=not_set`.
          *
          *     The same address finishes a sign-in to the dashboard begun with
          *     `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
@@ -446,7 +459,12 @@ export interface paths {
          *     already removed the sign-in.
          *
          *     A signed-in browser session only: a personal API token is refused
-         *     with 403.
+         *     with 403. The exception is the browser holding setup for `github`,
+         *     which needs no session. It can enter an app only while the board has
+         *     none it can use, saved or entered in this hold, else 409. A saved app
+         *     that can't be read does not count. The app is checked the same way,
+         *     then kept aside until the sign-in makes its account the owner, or the
+         *     hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
          */
         put: operations["saveGitHubApp"];
         post?: never;
@@ -539,7 +557,11 @@ export interface paths {
          *
          *     Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
          *     A signed-in browser session only: a personal API token is refused
-         *     with 403.
+         *     with 403. The exception is the browser holding setup for `github`,
+         *     which needs no session. Its `state` belongs to the hold instead, its
+         *     attempt goes back to `setup`, and it is refused with 409 while the
+         *     board has an app it can use, saved or created in this hold. The
+         *     manifest's webhook address is a placeholder until the board is claimed.
          */
         post: operations["startGitHubAppManifest"];
         delete?: never;
@@ -559,8 +581,9 @@ export interface paths {
          * GitHub's redirect back after the app is created
          * @description The manifest's `redirect_url`. GitHub sends the browser here with a
          *     temporary `code` and the `state` it was given. The state is checked
-         *     first: it must be one this server issued, to this browser session,
-         *     unused and under an hour old. It is used up by the check, so a replay
+         *     first: it must be one this server issued, to this browser session (or
+         *     to this browser's setup hold, and then the app is kept aside until the
+         *     sign-in instead of being stored), unused and under an hour old. It is used up by the check, so a replay
          *     fails. Then the server exchanges the code
          *     (`POST /app-manifests/{code}/conversions`,
          *     [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
@@ -655,8 +678,10 @@ export interface paths {
          *     false while a forge's first read is still running.
          *
          *     The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
-         *     without a session. It holds only what the Forgejo step needs: nothing
-         *     is read from a forge, and nothing names a linked account.
+         *     without a session. It holds only what the setup steps need: nothing
+         *     is read from a forge, and nothing names a linked account. Its
+         *     `github.configured` is true once there is an app to sign in with,
+         *     saved before or entered in this hold.
          */
         get: operations["getSetup"];
         put?: never;
@@ -8619,6 +8644,24 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The browser holding setup started too many sign-ins. See `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The sign-in could not be started. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     disconnectGitHub: {
@@ -8867,10 +8910,19 @@ export interface operations {
             };
             /**
              * @description The server has no `ENCRYPTION_KEY`, so a secret can't be stored, or
-             *     another app would end the only way to sign in (`code` `last_way_in`).
-             *     Nothing was saved.
+             *     another app would end the only way to sign in (`code` `last_way_in`),
+             *     or the browser holding setup already has an app. Nothing was saved.
              */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The browser holding setup saved too many times. See `Retry-After`. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9033,7 +9085,7 @@ export interface operations {
             /**
              * @description The server has no `ENCRYPTION_KEY`, so the app's secrets could not be
              *     stored, or a new app would end the only way to sign in (`code`
-             *     `last_way_in`).
+             *     `last_way_in`), or the browser holding setup already has an app.
              */
             409: {
                 headers: {
