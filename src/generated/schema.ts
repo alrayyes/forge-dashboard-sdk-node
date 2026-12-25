@@ -755,6 +755,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pull-requests/auto-update/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep every pull request on one page up to date
+         * @description Turns one page's auto-update setting on or off: `pullRequests` for the
+         *     pull requests people opened, `bots` for Dependabot's and Renovate's.
+         *     While it is on, the server updates a pull request on that page when it
+         *     falls behind its base branch, or asks its bot to rebase it, new ones
+         *     too and whatever a client filters on. It overrides repositories whose
+         *     auto-update is off and each pull request's own choice, and turning it
+         *     off leaves both as they were. Drafts, release-please pull requests,
+         *     ignored repositories and Dependabot pull requests without commands are
+         *     still left alone. Turning it on starts a pass at once, without waiting
+         *     for the next refresh. A covered pull request says `page` in
+         *     `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+         *     settings. Both start off. Idempotent.
+         */
+        put: operations["setPageAutoUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/repos/auto-update-branch/enable": {
         parameters: {
             query?: never;
@@ -2652,7 +2683,7 @@ export interface paths {
          *     `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
          *     `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
          *     `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
-         *     `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
+         *     `ignored_title_patterns`, `milestones` or `page_auto_update`, and its `code` is `failed`, `timeout` or
          *     `invalid` (a saved pattern that no longer compiles). The error's own
          *     text is left out. Each `subject` and `code` is recorded once every five
          *     minutes at most, and the next one says how many it left out in
@@ -2738,6 +2769,9 @@ export interface paths {
          *     merge-stack `job`. No error text is kept. A wait or failure that goes on
          *     is recorded once an hour, and one that comes back after clearing up at
          *     once.
+         *     An `automation` event with `page_auto_update` as its `subject` is
+         *     somebody turning a page's auto-update setting on or off: its `code` is
+         *     `enabled` or `disabled`, `actor` who did it and `attrs.page` which page.
          *
          *     A `request` event is one request the server answered, with the route
          *     pattern as its `subject`, never the path or query. When somebody signed
@@ -5116,6 +5150,22 @@ export interface components {
             autoUpdateBranch: boolean;
             rebaseBots: boolean;
         };
+        /**
+         * @description Which pages keep every pull request up to date
+         *     (PUT /api/v1/pull-requests/auto-update/pages).
+         */
+        PageAutoUpdate: {
+            pullRequests: boolean;
+            bots: boolean;
+        };
+        PageAutoUpdateRequest: {
+            /**
+             * @description Which page.
+             * @enum {string}
+             */
+            page: "pullRequests" | "bots";
+            enabled: boolean;
+        };
         RepoDefaultRequest: {
             /**
              * @description Which control.
@@ -6377,10 +6427,11 @@ export interface components {
              * @description `repo` when the pull request follows its repo's setting,
              *     `pullRequest` when the user chose for this one, `autoMerge` when
              *     nothing else turned it on but auto-merge is waiting for the branch
-             *     to be up to date.
+             *     to be up to date, `page` when its page's setting covers it, whatever
+             *     the other two say (PUT /api/v1/pull-requests/auto-update/pages).
              * @enum {string}
              */
-            source: "repo" | "pullRequest" | "autoMerge";
+            source: "repo" | "pullRequest" | "autoMerge" | "page";
             /**
              * @description Set when the pass skips this pull request however it is switched,
              *     so a client shows the reason instead of a switch that does
@@ -7114,7 +7165,7 @@ export interface components {
          *     `behindBase` and `inConflict` are not parts of `total`. They are facts
          *     about the same pull requests, so a client can mark the group that holds
          *     one. A draft, a hidden pull request and an empty one (behind only) are
-         *     counted nowhere. All ten are always present.
+         *     counted nowhere. All ten are always present; `failedRunning` is left out when zero.
          */
         NavPullRequestCount: {
             /** @description How many pull requests are in the group. */
@@ -7137,6 +7188,11 @@ export interface components {
              *     held run still counts.
              */
             failed: number;
+            /**
+             * @description How many of the `failed` ones still have a check running or waiting.
+             *     Not a part of `total`. Left out when there are none.
+             */
+            failedRunning?: number;
             /** @description How many of them have CI that succeeded. */
             passed: number;
             /**
@@ -7395,6 +7451,7 @@ export interface components {
             issues: components["schemas"]["Issue"][];
             repos: components["schemas"]["RepoStatus"][];
             repoDefaults: components["schemas"]["RepoDefaults"];
+            pageAutoUpdate: components["schemas"]["PageAutoUpdate"];
             /**
              * @description Why the automatic webhook pass creates no hook on any repo: the
              *     dashboard's public origin (RP_ORIGIN) is not a full URL, is plain
@@ -9160,6 +9217,55 @@ export interface operations {
                 content?: never;
             };
             /** @description The request body wasn't valid JSON, `setting` wasn't a known control, or `enabled` was missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server couldn't write its own settings. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setPageAutoUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageAutoUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description The setting is saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request body wasn't valid JSON, `page` wasn't a known page, or `enabled` was missing. */
             400: {
                 headers: {
                     [name: string]: unknown;
