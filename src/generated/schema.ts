@@ -3447,6 +3447,8 @@ export interface components {
             owner: string;
             /** @description The app's page on GitHub, which its owner reaches the settings from; empty when the slug is unknown. */
             settingsUrl: string;
+            /** @description Where the app's owner changes its permissions on GitHub, under the organization when one owns the app; empty when the slug or the kind of owner is unknown. */
+            permissionsUrl: string;
             /** @description Null means they could not be checked; an empty list means nothing is missing. */
             missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
             /**
@@ -3477,6 +3479,8 @@ export interface components {
             id: number;
             /** @description The account or organization; empty when never recorded. */
             accountLogin: string;
+            /** @description The installation's settings page on GitHub, where a permission change is accepted; empty when the installation could not be read. */
+            settingsUrl: string;
             /** @description Null means they could not be checked; an empty list means nothing is missing. */
             missingPermissions: components["schemas"]["GitHubAppPermission"][] | null;
         };
