@@ -26,6 +26,8 @@ jobs:
         run: ./scripts/test-hook-tool.sh
       - name: Test the regeneration gate
         run: ./scripts/regeneration-needed.test.sh
+      - name: The spec fetch retries a transient failure
+        run: ./scripts/fetch-spec.test.sh
       - name: typecheck
         run: bun run typecheck
       - name: test
