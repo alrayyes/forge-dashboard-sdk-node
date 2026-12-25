@@ -646,6 +646,10 @@ export interface paths {
          *     `refreshed` says whether one has finished since this process started,
          *     so zero before that means "not known yet", not "none". It is also
          *     false while a forge's first read is still running.
+         *
+         *     The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
+         *     without a session. It holds only what the Forgejo step needs: nothing
+         *     is read from a forge, and nothing names a linked account.
          */
         get: operations["getSetup"];
         put?: never;
@@ -671,7 +675,9 @@ export interface paths {
          *     sign-in, with a short timeout. The same address rules as
          *     `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
          *     loopback addresses are allowed on purpose: a Forgejo on a home or office
-         *     network is the normal case, so the address is not filtered.
+         *     network is the normal case, so the address is not filtered. During
+         *     setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+         *     has to be reachable from the public internet instead.
          */
         post: operations["verifyForgejoInstance"];
         delete?: never;
@@ -2994,8 +3000,15 @@ export interface components {
              *     board needs, or its permissions could not be read. `error` names
              *     the account and, where known, each permission with what it needs
              *     and has.
+             *     `setup_held` means another browser is setting the board up, and
+             *     `setup_code_required` that a reset board wants its setup code.
              */
             code?: string;
+            /**
+             * Format: date-time
+             * @description With `setup_held`, when known, the time the other browser's hold ends.
+             */
+            heldUntil?: string;
         };
         /** @description A read the forge rate-limited. */
         RateLimitedError: components["schemas"]["Error"] & {
@@ -3667,6 +3680,11 @@ export interface components {
             account: string;
             /** @description Repositories the board sees on Forgejo as of its last refresh. */
             repositoryCount: number;
+            /**
+             * @description True for the browser holding the setup of a board that already
+             *     has a Forgejo OAuth app saved, as after a reset. Absent otherwise.
+             */
+            registered?: boolean;
             /** @description Whether the last refresh reached the instance. True while there has been none. */
             reachable: boolean;
             /**
@@ -3714,6 +3732,11 @@ export interface components {
              *     repositories can't be counted yet.
              */
             refreshed: boolean;
+            /**
+             * @description True on a board with no owner, for the browser that holds its
+             *     setup. Absent otherwise.
+             */
+            holding?: boolean;
         };
         InstallationShowRequest: {
             showOnBoard: boolean;
