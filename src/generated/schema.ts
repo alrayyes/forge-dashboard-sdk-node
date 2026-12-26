@@ -7579,6 +7579,21 @@ export interface components {
         };
         /** @description A scheduled workflow whose newest finished run failed. */
         ScheduledFailure: {
+            /**
+             * @description Names this workflow's streak of failures to POST
+             *     /api/v1/needs-you/hide and /unhide, as kind `scheduledFailure`. It
+             *     holds over later failed runs, and over cancelled and skipped ones. A
+             *     failure after a run that passed has another one. Send it back as it
+             *     is, and don't read anything into it.
+             */
+            hideId: string;
+            /** @description True while this item is hidden. Absent otherwise. */
+            hidden?: boolean;
+            /**
+             * Format: date-time
+             * @description When the hide ends by itself. Absent when it has no end.
+             */
+            hiddenUntil?: string;
             /** @description The workflow's file name, such as "nightly.yml". */
             workflow: string;
             /** @description The failed run's page on the forge. */
