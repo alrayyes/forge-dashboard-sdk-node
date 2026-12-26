@@ -7561,6 +7561,20 @@ export interface components {
              */
             committedAt: string | null;
         };
+        /** @description A scheduled workflow whose newest finished run failed. */
+        ScheduledFailure: {
+            /** @description The workflow's file name, such as "nightly.yml". */
+            workflow: string;
+            /** @description The failed run's page on the forge. */
+            url: string;
+            /** @description The commit the run was on. */
+            commit: string;
+            /**
+             * Format: date-time
+             * @description When the run finished, or null when the forge didn't say.
+             */
+            finishedAt: string | null;
+        };
         /** @description One tracked repository and the CI status of its default branch. */
         MainBranch: {
             forge: components["schemas"]["Forge"];
@@ -7649,6 +7663,17 @@ export interface components {
              *     yet. Kept with the row, so reading it costs no forge request.
              */
             unreleased?: components["schemas"]["MainBranchUnreleased"];
+            /**
+             * @description Each scheduled workflow of the repository whose newest finished
+             *     scheduled run failed, ordered by workflow. A later successful
+             *     scheduled run of the same workflow removes its entry; a cancelled
+             *     or skipped one changes nothing. The server learns them from
+             *     workflow run webhooks and, on Forgejo, also from the runs list it
+             *     already reads for the row, so they cost no forge request of their
+             *     own. A GitHub repository with no webhook reports none. Absent when
+             *     there are none.
+             */
+            scheduledFailures?: components["schemas"]["ScheduledFailure"][];
             /**
              * @description Where the repository is deployed, one entry per environment, failed
              *     ones first. Absent when there are none, when the read was refused
