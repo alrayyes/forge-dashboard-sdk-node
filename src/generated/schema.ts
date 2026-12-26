@@ -1846,6 +1846,9 @@ export interface paths {
          *
          *     `filling` is true while a forge's first read of the window is still
          *     running, so a list that looks short is not mistaken for a quiet period.
+         *
+         *     The list can be long, so the reply carries an `ETag`. Send it back as
+         *     `If-None-Match` and an unchanged list answers 304 with no body.
          */
         get: operations["listClosedIssues"];
         put?: never;
@@ -11542,7 +11545,10 @@ export interface operations {
     listClosedIssues: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The `ETag` of the list already held. */
+                "If-None-Match"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -11551,11 +11557,20 @@ export interface operations {
             /** @description The closed issues kept so far. */
             200: {
                 headers: {
+                    /** @description Changes whenever the reply does. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ClosedIssues"];
                 };
+            };
+            /** @description The list is the one `If-None-Match` names. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No valid session cookie or token was presented. */
             401: {
