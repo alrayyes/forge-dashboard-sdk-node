@@ -1636,6 +1636,12 @@ export interface paths {
          *     timeline that fails leaves the references read before the failure, or
          *     none, without failing the read.
          *
+         *     `timeSpentSeconds` is Forgejo's tracked time. The same timeline shows
+         *     whether any was logged, so an issue with none costs no further request.
+         *     One with some, or with a timeline longer than the pages read, costs one
+         *     request per page of tracked times, at most 10. A repository with time
+         *     tracking off answers that request with a 404, and the field is left out.
+         *
          *     Every text is Markdown exactly as the forge stores it (`format` is
          *     always `markdown`). The server neither converts nor sanitises it, so a
          *     client must render it with raw HTML disabled. Each text is cut at
@@ -5010,6 +5016,16 @@ export interface components {
              */
             shippedIn: components["schemas"]["ShippedRelease"][];
             pullRequest?: components["schemas"]["IssuePullRequest"];
+            /**
+             * Format: int64
+             * @description The time logged on a Forgejo issue, added up, in seconds. Forgejo
+             *     gives a token that can't write issues only its own entries, so the
+             *     total is then its own time. Left out for a GitHub issue, which has no
+             *     time tracking, for a pull request, on a repository with time tracking
+             *     off, where no time is logged, where the entries go past 10 pages or
+             *     couldn't be read, and on a `partial` answer.
+             */
+            timeSpentSeconds?: number;
             description: components["schemas"]["DetailsBody"];
             /** @description The conversation, oldest first, at most the first 50. */
             comments: components["schemas"]["DetailsComment"][];
