@@ -7381,7 +7381,7 @@ export interface components {
          *     zeros when there is nothing. A client hides a page's whole nav item at
          *     zero total, and a state's number at zero. Every page except Issues also
          *     carries `running`, `passed` and `cancelled`. The Branches badge isn't here: a
-         *     client counts the rows of `mainBranchPage`.
+         *     client counts the rows of `mainBranches`.
          */
         NavCounts: {
             pullRequests: components["schemas"]["NavPullRequestCount"];
@@ -7468,12 +7468,6 @@ export interface components {
             firstRefreshDone: boolean;
             navCounts: components["schemas"]["NavCounts"];
             countsByKind: components["schemas"]["CountsByKind"];
-            /**
-             * @description `mainBranches` under an older name, kept while an open page still
-             *     reads it. A new client reads `mainBranches`. The MCP
-             *     `get_dashboard` tool leaves it out.
-             */
-            mainBranchPage: components["schemas"]["MainBranches"];
             /**
              * @description What `GET /api/v1/main-branches` answers, from the same snapshot and
              *     with the same ignore list, so the Main branches page redraws from
