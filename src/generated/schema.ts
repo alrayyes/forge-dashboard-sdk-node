@@ -919,7 +919,8 @@ export interface paths {
          *     every client gets the same reason without parsing forge text. A
          *     pull request that is already merged or closed answers
          *     `already_merged` / `already_closed`. If the re-read itself fails,
-         *     the original forge error is returned with `code: unknown`.
+         *     the original forge error is returned with `code: unknown`, or
+         *     `forge_refused` when it reads as a sentence.
          *
          *     `expectedHeadSha` pins the merge to the commit the caller looked at:
          *     GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -1161,6 +1162,75 @@ export interface paths {
          *     can mean either.
          */
         post: operations["rerunPullRequestChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a repository's workflows that can be run by hand
+         * @description The workflows with a `workflow_dispatch` trigger, each with the inputs
+         *     it declares. Ask it before `POST /api/v1/workflows/run`, to offer the
+         *     workflows and ask for their required inputs.
+         *
+         *     It is read from the forge on demand: one request for the workflow
+         *     directory on GitHub, up to three on Forgejo (`.forgejo/workflows`,
+         *     then `.gitea/workflows`, then `.github/workflows`, the first that
+         *     exists), plus one for each file that is new or changed since the
+         *     server last read it. A repository with no workflow directory, or a
+         *     `ref` the forge doesn't know, answers an empty list. A file that isn't
+         *     readable YAML, or is over 512 KiB, is left out. At most 100 files are
+         *     read.
+         *
+         *     What one workflow returns is bounded: at most 100 inputs and 100
+         *     options an input, and 32 KiB of input text. A longer name or
+         *     description is shortened. A longer input name, option, default or type
+         *     is left out.
+         *
+         *     `canRun` is `false` when the GitHub App installation that reads the
+         *     repository is known to lack Actions write access, and `reason` says so.
+         *     It reuses what the server already holds about the installation, asking
+         *     GitHub at most once a minute.
+         */
+        get: operations["listRunnableWorkflows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflows/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a workflow by hand, on the signed-in user's behalf
+         * @description Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+         *     on a branch or tag. It answers once the forge has accepted, not when the
+         *     run has started. The server then reads again what the repository shows
+         *     as running, so a run on the default branch or on a pull request's
+         *     branch reaches the board. A run on any other branch isn't on the board.
+         *
+         *     The forge checks the ref and the inputs, and its own words come back as
+         *     `message` when it refuses. It is never queued for a rate-limit reset,
+         *     since the branch may have moved by then.
+         */
+        post: operations["runWorkflow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3068,7 +3138,8 @@ export interface components {
         /** @description The structured result of a refused pull request action (Merge, Close, Update branch, Enable auto-merge, Dependabot and Renovate rebase). `code` and `message` are what a client should act on and show. */
         ActionError: {
             /**
-             * @description The same string every Error carries. With `code: unknown` it
+             * @description The same string every Error carries. With `code: unknown` or
+             *     `forge_refused` it
              *     is the same plain words as `message`, since the raw text
              *     (internal prefixes, API paths, URLs) goes to the server log.
              *     With any other code it is the forge's own text, for logs.
@@ -3089,6 +3160,10 @@ export interface components {
              *     has more jobs than the dashboard can list, so it can't tell which
              *     failed, and the run isn't one it may rerun as a whole. Asking again
              *     gives the same answer; rerun it on the forge.
+             *
+             *     `forge_refused` means no other code fits and `message` is the
+             *     forge's own sentence, so it can be shown as what the forge said.
+             *     With `unknown` the sentence is this server's.
              *
              *     `unsupported` belongs to the dependency-bot actions: the bot has
              *     no such action (Renovate has no recreate) or doesn't run on that
@@ -3119,12 +3194,13 @@ export interface components {
             code: string;
             /**
              * @description A short reason in plain words, safe to show a person, always.
-             *     With `code: unknown` it is the forge's own sentence when that
-             *     reads as one, "The forge didn't answer. Try again in a moment."
-             *     when the forge was unreachable (including a 502, 503 or 504),
-             *     and "The forge refused this action and gave no reason."
-             *     otherwise. It never holds an internal prefix, an API path, a
-             *     URL or JSON.
+             *     With `code: forge_refused` it is the forge's own sentence. With
+             *     `code: unknown` it is one of this server's sentences, for example
+             *     that the forge didn't answer (including a 502, 503 or 504), that the
+             *     sign-in expired, that a repository, run or job wasn't found, that
+             *     there is nothing to rerun, that the branch changed while updating,
+             *     or that the forge refused and gave no reason. It never holds an
+             *     internal prefix, an API path, a URL or JSON.
              */
             message: string;
             /**
@@ -6775,6 +6851,59 @@ export interface components {
              */
             number?: number;
         };
+        RunnableWorkflows: {
+            workflows: components["schemas"]["RunnableWorkflow"][];
+            /**
+             * @description `false` when the connection is known to lack the permission to start
+             *     a run. `true` otherwise, and the forge still has the final say.
+             */
+            canRun: boolean;
+            /**
+             * @description Which permission is missing, when `canRun` is `false`. Left out
+             *     otherwise.
+             */
+            reason?: string;
+        };
+        RunnableWorkflow: {
+            /** @description The workflow's file name, which is what runs it. */
+            file: string;
+            /** @description The workflow's own name, or its file name when it has none. */
+            name: string;
+            /**
+             * Format: uri
+             * @description The workflow's page on its forge.
+             */
+            url: string;
+            /** @description What the workflow asks for, in the order the file declares it. */
+            inputs: components["schemas"]["WorkflowInput"][];
+        };
+        WorkflowInput: {
+            name: string;
+            description?: string;
+            required: boolean;
+            /** @description The declared default, as written. Left out when there is none. */
+            default?: string;
+            /**
+             * @description The forge's word for the input: `string`, `boolean`, `choice`,
+             *     `number` or `environment`. `string` when the file names none.
+             */
+            type: string;
+            /** @description The values a `choice` input takes. */
+            options?: string[];
+        };
+        RunWorkflowRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description The repository, as "owner/repo". */
+            fullName: string;
+            /** @description A workflow's `file` from GET /api/v1/workflows. */
+            workflow: string;
+            /** @description The branch or tag to run it on. */
+            ref: string;
+            /** @description The inputs by name, each as text. A boolean is "true" or "false". */
+            inputs?: {
+                [key: string]: string;
+            };
+        };
         AllowedAction: {
             /**
              * @description One of the values below today, and the server may learn more.
@@ -9618,7 +9747,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9666,7 +9795,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown`. */
+            /** @description The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown` or `forge_refused`. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -9729,7 +9858,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9837,7 +9966,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9936,7 +10065,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10039,7 +10168,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10137,7 +10266,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10174,6 +10303,186 @@ export interface operations {
                 };
             };
             /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+        };
+    };
+    listRunnableWorkflows: {
+        parameters: {
+            query: {
+                forge: components["schemas"]["Forge"];
+                /** @description "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard. */
+                fullName: string;
+                /**
+                 * @description The branch or tag to read the workflow files from. Left out, the
+                 *     default branch.
+                 */
+                ref?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workflows that can be run by hand, in file name order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnableWorkflows"];
+                };
+            };
+            /**
+             * @description `fullName` wasn't "owner/repo", `ref` was too long, or no
+             *     credentials are saved for that forge.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or API token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge refused the read. The connection can't read that repository's files. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The dashboard doesn't track that repository, so the forge wasn't asked. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge's rate limit is used up. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedError"];
+                };
+            };
+            /** @description The forge couldn't be reached, or answered with something else. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    runWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunWorkflowRequest"];
+            };
+        };
+        responses: {
+            /** @description The forge accepted the run. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The request body wasn't valid JSON, `workflow` wasn't a workflow's
+             *     file name, `ref` was missing, there were too many inputs,
+             *     `fullName` wasn't "owner/repo", or no credentials are saved for
+             *     that forge.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or API token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The connection can't write to Actions on that repository. `code` is `permission`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The dashboard doesn't track that repository, so the forge wasn't asked, or the forge has no such workflow. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge reported a conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge's rate limit is used up. `code` is `rate_limited`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /**
+             * @description The forge refused for another reason, such as a missing required
+             *     input or an unknown ref, or couldn't be reached. `message` carries
+             *     the forge's words when they read as a sentence.
+             */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -10573,7 +10882,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10685,7 +10994,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10788,7 +11097,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11313,7 +11622,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11389,7 +11698,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11465,7 +11774,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`. */
+            /** @description The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12711,7 +13020,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description The repo isn't one whose default branch the dashboard tracks, or the forge reported it doesn't exist (or isn't visible to this token). For the forge's answer `code` is `unknown`. */
+            /** @description The repo isn't one whose default branch the dashboard tracks, or the forge reported it doesn't exist (or isn't visible to this token). For the forge's answer `code` is `unknown` or `forge_refused`. */
             404: {
                 headers: {
                     [name: string]: unknown;
