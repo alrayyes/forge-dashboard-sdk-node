@@ -932,6 +932,13 @@ export interface paths {
          *     gets 409 `already_up_to_date` from this server, which never asks the
          *     forge.
          *
+         *     A base branch that requires a merge queue, which only GitHub has,
+         *     can't be merged directly. The pull request is added to the queue and
+         *     the answer is 202: nothing has merged yet, so it stays open and its
+         *     branch is kept, whatever `deleteBranch` says. The queue picks the
+         *     merge method. When GitHub won't add it, the answer is 409 with
+         *     GitHub's own reason as `message`.
+         *
          *     `deleteBranch: true` also asks for the pull request's source branch
          *     to be deleted once the merge has landed. The merge never depends on
          *     it: a branch that can't or shouldn't be deleted leaves the merge
@@ -3920,6 +3927,10 @@ export interface components {
         PullRequestMergeResult: {
             branchDeletion: components["schemas"]["BranchDeletion"];
         };
+        /** @description The pull request is in the merge queue and hasn't merged yet. */
+        PullRequestMergeQueued: {
+            queued: boolean;
+        };
         /**
          * @description What happened to the source branch. A fact for the client to word,
          *     never a reason to treat the merge as failed.
@@ -6631,10 +6642,14 @@ export interface components {
             base: string;
             /** @description The pull request numbers, bottom first. Fixed when the job starts. */
             members: number[];
-            /** @description How many members have merged. */
+            /**
+             * @description How many members have merged. Below the length of `members` on a
+             *     `done` job whose last member is only in the merge queue.
+             */
             merged: number;
             /**
-             * @description `queued` and `running` are live. `done` merged every member.
+             * @description `queued` and `running` are live. `done` merged every member, or
+             *     put the last one in its merge queue, which `message` says.
              *     `refused` changed nothing because the stack isn't one the job
              *     merges. `failed` stopped at a member for a reason a person has
              *     to act on; `code` and `message` say which.
@@ -6651,7 +6666,10 @@ export interface components {
              *     client treats a code it doesn't know like `unknown`.
              */
             code?: string;
-            /** @description Plain words naming the member and the reason. */
+            /**
+             * @description Plain words naming the member and the reason. A `done` job has one
+             *     only when its last member is in the merge queue.
+             */
             message?: string;
             /**
              * Format: date-time
@@ -9728,6 +9746,18 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PullRequestMergeResult"];
+                };
+            };
+            /**
+             * @description Added to the base branch's merge queue, not merged. The source
+             *     branch is kept.
+             */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullRequestMergeQueued"];
                 };
             };
             /** @description Merged, with `deleteBranch` unset or false. */
