@@ -2018,8 +2018,8 @@ export interface paths {
         };
         /**
          * List the milestones of every repository, open and closed
-         * @description Every milestone of the connected repositories, open and closed, with the
-         *     facts to show it: title, description, state, due date, how many issues
+         * @description The milestones of the connected repositories, open and closed, with the
+         *     facts to show them: title, description, state, due date, how many issues
          *     are open and closed, and when it last changed. A repository ignored for
          *     pull requests, or no longer tracked, is left out. A milestone with no
          *     open issues is listed with its closed count. The server states facts
@@ -2041,6 +2041,18 @@ export interface paths {
          *
          *     `openCount` and `closedCount` count issues only, pull requests not
          *     included, as the milestone's issues list does.
+         *
+         *     Without `page` or `perPage` the reply holds every matching milestone.
+         *     With either, it holds one page, along with `total`, `all`, `page`,
+         *     `perPage` and `counts`, and needs `today`. Each figure in `counts` is
+         *     over the milestones the other filters leave, so it says how many
+         *     choosing that option would list. `repository` and `q` apply to every
+         *     figure.
+         *
+         *     A milestone is overdue when it is open and due before `today`, and in
+         *     the next 14 days when it is open and due from `today` to 14 days after
+         *     it. The server takes `today` from the caller, so it follows the
+         *     reader's time zone.
          */
         get: operations["listMilestones"];
         put?: never;
@@ -7203,6 +7215,41 @@ export interface components {
              *     milestones.
              */
             filling: boolean;
+            /** @description Milestones matching every filter. Only with a page. */
+            total?: number;
+            /** @description Milestones with no filter at all. Only with a page. */
+            all?: number;
+            /** @description The page given. Only with a page. */
+            page?: number;
+            /** @description Only with a page. */
+            perPage?: number;
+            counts?: components["schemas"]["MilestoneCounts"];
+        };
+        /**
+         * @description How many milestones each filter choice would leave under all the other
+         *     filters. Only with a page.
+         */
+        MilestoneCounts: {
+            state: {
+                open: number;
+                closed: number;
+                all: number;
+            };
+            due: {
+                any: number;
+                overdue: number;
+                soon: number;
+                none: number;
+            };
+            /**
+             * @description `all`, and one figure for each forge that has a milestone with no
+             *     filter at all, which stays at 0 when the filters leave it none.
+             */
+            forge: {
+                all: number;
+            } & {
+                [key: string]: number;
+            };
         };
         ListedMilestone: {
             forge: components["schemas"]["Forge"];
@@ -11789,6 +11836,34 @@ export interface operations {
                 repository?: string;
                 /** @description Only milestones in this state. Both when absent. */
                 state?: "open" | "closed";
+                /**
+                 * @description `overdue`, `soon` (the next 14 days) or `none` (no due date).
+                 *     `overdue` and `soon` need `today`.
+                 */
+                due?: "overdue" | "soon" | "none";
+                /** @description The reader's calendar date. */
+                today?: string;
+                /**
+                 * @description Text to find, ignoring case and surrounding space, in the title,
+                 *     repository or description.
+                 */
+                q?: string;
+                /**
+                 * @description `due` lists the soonest due date first and no date last, `progress`
+                 *     the largest share of closed issues first, `updated` the last
+                 *     changed first and `repo` by repository name. A tie goes by
+                 *     repository name, then number. A page is sorted by `due` when this
+                 *     is absent. Without a page, an absent `sort` orders by forge,
+                 *     repository, then number.
+                 */
+                sort?: "due" | "progress" | "updated" | "repo";
+                /**
+                 * @description The page, from 1. A page past the last gives the last, and `page`
+                 *     in the reply says which it is.
+                 */
+                page?: number;
+                /** @description Milestones per page, 25 when only `page` is given. */
+                perPage?: number;
             };
             header?: never;
             path?: never;
@@ -11796,7 +11871,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every matching milestone, ordered by repository, then number. */
+            /** @description Every matching milestone, or one page of them. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11805,7 +11880,7 @@ export interface operations {
                     "application/json": components["schemas"]["MilestoneList"];
                 };
             };
-            /** @description A parameter isn't one of the values above. */
+            /** @description A parameter isn't one of the values above, or `today` is missing. */
             400: {
                 headers: {
                     [name: string]: unknown;
