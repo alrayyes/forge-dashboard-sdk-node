@@ -5018,6 +5018,8 @@ export interface components {
             publishedAt: string;
             /** @description True for a pre-release, so a client can label it as one. */
             prerelease: boolean;
+            /** @description Who published it. Null when the forge names nobody, for example a deleted account. */
+            author: null | components["schemas"]["Person"];
             notes: components["schemas"]["DetailsBody"];
         };
         /** @description What the issue dialog shows. */
