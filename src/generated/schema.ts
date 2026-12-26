@@ -113,40 +113,7 @@ export interface paths {
          *     a read that creates nothing, see `GET /api/v1/settings/summary`.
          */
         get: operations["getSettings"];
-        /**
-         * Save the signed-in user's forge configuration
-         * @description Changes only the fields the request sends. An omitted field, or one
-         *     sent as `null`, keeps what is saved; an empty string, an empty list
-         *     or `false` clears it. No save takes a token. The dashboard reads a
-         *     forge through the account linked with OAuth
-         *     (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-         *     save changes those. A GitHub App connection posts Dependabot
-         *     commands as the linked GitHub account.
-         *
-         *     When the save changes `forgejoUrl`, the
-         *     dashboard rebuilds its forge connections and starts refreshing from
-         *     them. Any other save keeps the running
-         *     connections, and open dashboard streams are told the new choices.
-         *     Two saves rebuild without such a change. One comes after any rebuild
-         *     that failed, whatever asked for it. The other sends the token or
-         *     `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-         *     read at once.
-         *
-         *     The response holds what is saved afterwards, as a following
-         *     `GET /api/v1/settings` reports it.
-         *
-         *     Saving a `forgejoUrl` that names another instance than the one the
-         *     Forgejo choices were made on deletes those choices: the repositories
-         *     ignored or set to auto-update, the armed auto-merges, the queued
-         *     actions, and the hidden pull requests and webhook deliveries kept per
-         *     repository. They are keyed by `owner/repo`, so they would otherwise
-         *     act on a same-named repository of the new instance. The delete and
-         *     the save are one transaction: a save that fails changes neither. The
-         *     same address in another spelling (case, a default port, a trailing
-         *     slash) keeps them, and so does a token refresh. GitHub's choices are
-         *     never touched.
-         */
-        put: operations["putSettings"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3219,7 +3186,7 @@ export interface components {
              * @description How the session began. A `forge` session started with a connected
              *     forge account and can't disconnect a forge or add a passkey while one
              *     is registered, or remove the last passkey. A request with a personal API token and no cookie
-             *     reports `passkey`, since a token can do both.
+             *     reports `passkey`.
              * @enum {string}
              */
             kind: "passkey" | "forge";
@@ -3458,62 +3425,6 @@ export interface components {
             /** @enum {string} */
             theme: "" | "light" | "dark";
             timezone: string;
-        };
-        /**
-         * @description Changes the signed-in user's saved GitHub/Forgejo configuration. A
-         *     property left out keeps what is saved, and an empty value clears it.
-         *     The forges are connected with OAuth and the GitHub App, not through
-         *     this request.
-         *     Theme isn't settable here at all — see PUT /api/v1/settings/theme.
-         */
-        SettingsRequest: {
-            /**
-             * @description Must be a plain `http://` or `https://` base URL with a host,
-             *     optionally with a path prefix. One that carries a username,
-             *     password, query string or fragment, or has another scheme, is a
-             *     400 naming `forgejoUrl`, and nothing is saved. The error never
-             *     repeats the URL.
-             */
-            forgejoUrl?: string | null;
-            renovateRebaseLabel?: string | null;
-            /**
-             * @description Replaces the saved list; an empty one clears it, and omitting the
-             *     property keeps it. Entries are trimmed; blanks and repeats
-             *     (ignoring case) are dropped.
-             */
-            renovateAuthors?: string[] | null;
-            /**
-             * @description SettingsResponse.botRebaseLabel. It saves the same value as
-             *     renovateRebaseLabel, so a client can send back the whole object it
-             *     read with either one changed: of two different values, the one that
-             *     differs from what is saved wins. A 400 naming `botRebaseLabel`,
-             *     with nothing saved, only when both differ from what is saved and
-             *     from each other.
-             */
-            botRebaseLabel?: string | null;
-            /**
-             * @description SettingsResponse.botAuthors. It replaces the same list as
-             *     renovateAuthors, with the same trimming. Of two different lists,
-             *     compared once trimmed, the one that differs from what is saved
-             *     wins. A 400 naming `botAuthors`, with nothing saved, only when both
-             *     differ from what is saved and from each other.
-             */
-            botAuthors?: string[] | null;
-            /**
-             * @description Replaces the saved choice; omitting the property keeps it. See
-             *     SettingsResponse.hideDependencyDashboard.
-             */
-            hideDependencyDashboard?: boolean | null;
-            /**
-             * @description Replaces the saved list; an empty one clears it, and omitting the
-             *     property keeps it. Entries are trimmed; blanks and repeats (ignoring case) are dropped. Each
-             *     must compile as a Go RE2 regular expression: one that does not
-             *     is a 400 naming `ignoredTitles` and the entry, with the reason in
-             *     plain words ("ignoredTitles entry 2, "(": missing closing )"),
-             *     and nothing is saved. More than 20 entries, or an entry over 200
-             *     characters, is a 400 too. See SettingsResponse.ignoredTitles.
-             */
-            ignoredTitles?: string[] | null;
         };
         StartGitHubConnectionRequest: {
             returnTo?: components["schemas"]["SignInReturnTo"];
@@ -8485,71 +8396,6 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    putSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsResponse"];
-                };
-            };
-            /**
-             * @description The request body wasn't valid JSON, or a property in it wasn't
-             *     acceptable.
-             */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description No valid session cookie was presented. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /**
-             * @description Two cases share this status; both answer the `Error` body and
-             *     differ only in `error`.
-             *
-             *     - `could not save settings`: nothing was saved.
-             *     - `settings saved, but the dashboard could not apply them yet; it
-             *       keeps whatever connection it had`: the settings were saved, but
-             *       the running sources could not be rebuilt from them, because the
-             *       saved settings couldn't be read back (a timeout, or a database
-             *       or decryption failure). The new configuration is not in effect,
-             *       so a client must not show it as such. Saving again retries.
-             */
-            500: {
                 headers: {
                     [name: string]: unknown;
                 };
