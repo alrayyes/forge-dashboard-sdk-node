@@ -4260,7 +4260,9 @@ export interface components {
              *     `POST /api/v1/checks/cancel-run`. Present on every Actions job,
              *     finished or not; only a job that is queued or running has
              *     anything left to cancel, which a client reads from `status`. A
-             *     third-party check and a legacy commit status have none.
+             *     third-party check and a legacy commit status have none. A GitHub
+             *     workflow held for approval has one and no `jobId`, to pass to
+             *     `POST /api/v1/checks/approve-run`.
              *
              *     A Forgejo run whose jobs couldn't be read is listed as one check
              *     named for the run, with a `runId` and no `jobId`. A client treats
@@ -4268,6 +4270,24 @@ export interface components {
              *     job of it, and doesn't list its name among the run's jobs.
              */
             runId?: number;
+            /**
+             * @description Present and true when the check is a run waiting for an approval
+             *     that `POST /api/v1/checks/approve-run` can give. A client decides
+             *     on this, not on the forge.
+             */
+            approvable?: boolean;
+            /**
+             * @description The commit an `approvable` check's run is for, which can be older
+             *     than the row's. Send it back as `expectedHeadSha`. Absent on every
+             *     other check.
+             */
+            headSha?: string;
+            /**
+             * @description The owner of the repository that commit is in, a fork's owner for
+             *     a fork's run, so a client can compare `base...headOwner:headSha`.
+             *     Absent on every other check.
+             */
+            headOwner?: string;
             /**
              * @description The name of that workflow run, for a client to say which run a
              *     cancel stops. Present with `runId`; on GitHub it can be absent
