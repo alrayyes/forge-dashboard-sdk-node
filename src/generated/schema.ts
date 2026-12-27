@@ -280,7 +280,8 @@ export interface paths {
          *     chosen at begin, else `/`. Anything else redirects to `/login.html` with
          *     `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
          *     `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-         *     `account_unreadable`, `forge_unreachable`, `rate_limited` or
+         *     `account_unreadable`, `forge_unreachable`, `rate_limited`,
+         *     `grant_exists` (see `SetupErrorCode`; Forgejo only) or
          *     `internal`. `forge_unreachable` means the forge didn't answer, or
          *     answered with a server error. When the account is the linked one but
          *     the forge has rejected the link stored for it (a revoked or expired
@@ -2551,6 +2552,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forge-notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The unread forge notifications that need the account
+         * @description Each followed Forgejo issue or pull request with an unread notification
+         *     that mentions the account, is assigned to it or asks for its own review
+         *     (a request made of a team has no entry),
+         *     newest first, one entry per item. Read or done on Forgejo, it is gone
+         *     at the next read. A repository ignored for pull requests or for issues
+         *     has none of that kind. GitHub notifications aren't listed.
+         *
+         *     `forgejo` is `off` when the linked account did not grant
+         *     `read:notification`, and then Forgejo is not asked.
+         *
+         *     Nothing is marked as read on Forgejo. A list is kept for a minute and a
+         *     refusal for five, so a reload isn't another read. The list is never in
+         *     the dashboard snapshot or the stream. The answer is sent with
+         *     `Cache-Control: no-store`.
+         */
+        get: operations["listForgeNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/main-branches/advisories": {
         parameters: {
             query?: never;
@@ -3323,6 +3357,12 @@ export interface components {
              */
             forgejoOAuthNeedsSignIn?: boolean;
             /**
+             * @description True when the connected Forgejo link was granted
+             *     `read:notification`, so the forge's notifications can be read.
+             *     Absent otherwise.
+             */
+            forgejoNotifications?: boolean;
+            /**
              * @description Whether the GitHub App in effect has an OAuth client, so
              *     `POST /api/v1/connections/github` can work at all.
              */
@@ -3473,6 +3513,7 @@ export interface components {
             githubOAuthConnected: boolean;
             forgejoOAuthNeedsSignIn?: boolean;
             githubOAuthNeedsSignIn?: boolean;
+            forgejoNotifications?: boolean;
             forgejoSignInEnabled?: boolean;
             githubSignInEnabled?: boolean;
             githubLogin: string;
@@ -3746,7 +3787,10 @@ export interface components {
              * @description What the owner enters as the Redirect URI of the app they create on their Forgejo.
              */
             redirectUri: string;
-            /** @description The permissions the dashboard asks for, as Forgejo names them. */
+            /**
+             * @description The permissions the next sign-in asks for, as Forgejo names them.
+             *     `read:notification` is among them only once it was granted.
+             */
             scopes: string[];
             /**
              * @description The saved instance address, or empty. It is kept after a
@@ -8006,6 +8050,55 @@ export interface components {
             url?: string;
             /** Format: date-time */
             at: string;
+        };
+        ForgeNotifications: {
+            /**
+             * @description `on` when the list was read. `off` when the linked account did not
+             *     grant `read:notification`, or no Forgejo is connected.
+             *     `unavailable` when Forgejo refuses to list them.
+             * @enum {string}
+             */
+            forgejo: "on" | "off" | "unavailable";
+            notifications: components["schemas"]["ForgeNotification"][];
+        };
+        ForgeNotification: {
+            forge: components["schemas"]["Forge"];
+            /** @description The repository, as owner/name. */
+            fullName: string;
+            number: number;
+            title: string;
+            /**
+             * Format: uri
+             * @description The issue or pull request on the forge.
+             */
+            url: string;
+            /**
+             * @description What is true of the item: the account was mentioned in it, is
+             *     assigned to it, or has its review requested. Where more than one
+             *     holds, the newest wins.
+             * @enum {string}
+             */
+            kind: "mention" | "assigned" | "reviewRequest";
+            isPullRequest: boolean;
+            /**
+             * Format: date-time
+             * @description When the mention, assignment or request happened, or the
+             *     notification's last update where the forge shows no event for it.
+             */
+            at: string;
+            /**
+             * @description Names what put the item here to POST /api/v1/needs-you/hide and
+             *     /unhide, as kind `notification`. A later mention has another one.
+             *     Send it back as it is, and don't read anything into it.
+             */
+            hideId?: string;
+            /** @description True while this item is hidden. Absent otherwise. */
+            hidden?: boolean;
+            /**
+             * Format: date-time
+             * @description When the hide ends by itself. Absent when it has none.
+             */
+            hiddenUntil?: string;
         };
         /**
          * @description Whether a workflow run on a pull request's head commit waits for
@@ -12940,6 +13033,72 @@ export interface operations {
             };
             /** @description The dashboard has not loaded your repositories yet (a cold start or an outage), so it cannot say whether the repository is tracked. Retry shortly. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listForgeNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notifications, and whether Forgejo could be asked. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeNotifications"];
+                };
+            };
+            /** @description No valid credential was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forgejo rejected the board's sign-in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forgejo's rate limit is reached. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The board's own settings could not be read. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forgejo could not be read. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
