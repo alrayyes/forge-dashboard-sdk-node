@@ -513,7 +513,8 @@ export interface paths {
          *     and `workflows`; read for `checks`, `statuses`, `administration`,
          *     `vulnerability_alerts`, `secret_scanning_alerts`,
          *     `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-         *     `organization_self_hosted_runners` and `members`, both read. The
+         *     `organization_self_hosted_runners`, `members`,
+         *     `organization_administration` and `organization_plan`, all read. The
          *     suggested `name` is
          *     unique and at most 34 characters; the person can change it on GitHub.
          *
@@ -2688,6 +2689,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/actions-allowance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is left of this month's included GitHub Actions use
+         * @description One entry per organization the GitHub App is installed on, enabled and
+         *     not hidden, for the current calendar month in UTC. Personal accounts
+         *     are listed as `personal_account` with no figures: GitHub reports a
+         *     person's usage only to that person's own token, which this server
+         *     doesn't use for it. Forgejo has no billing, so it never appears.
+         *     `accounts` is empty with no GitHub App in use.
+         *
+         *     `usedUsd` is the discounted amount of the month's Actions and Copilot
+         *     sandbox compute on repositories that aren't public. Storage, self-hosted
+         *     runners and public repositories are left out. A repository the board
+         *     hasn't read counts as private, which can overstate the figure. One made
+         *     public during the month takes its earlier use out, which understates
+         *     it. `includedUsd` comes from
+         *     the organization's plan and
+         *     [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+         *     and `remainingUsd` is the difference, never below zero. A figure that
+         *     isn't known is left out, never sent as zero.
+         *
+         *     Reading it needs the App's optional organization permissions
+         *     `organization_administration` and `organization_plan`, both read.
+         *     A reading is kept for 15 minutes, and a failed or refused one for one
+         *     minute.
+         */
+        get: operations["getActionsAllowance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/forge-api": {
         parameters: {
             query?: never;
@@ -3594,6 +3636,37 @@ export interface components {
                 /** @description The app's setup URL, with "Redirect on update" on. */
                 setup: string;
             };
+        };
+        ActionsAllowance: {
+            /** @description The calendar month in UTC, as `2026-03`. */
+            month: string;
+            accounts: components["schemas"]["ActionsAllowanceAccount"][];
+        };
+        ActionsAllowanceAccount: {
+            account: string;
+            /**
+             * @description `ok` has every figure. `plan_unknown` has what was used and no
+             *     allowance, for the reason in `planReason`. `not_allowed`: the
+             *     App or the installation lacks the permission, or GitHub refused.
+             *     `older_billing`: GitHub has no usage report for the account, as
+             *     for one not on the enhanced billing platform. `no_answer`: GitHub
+             *     could not be asked. `personal_account`: not read for a person's
+             *     account.
+             * @enum {string}
+             */
+            status: "ok" | "plan_unknown" | "not_allowed" | "older_billing" | "no_answer" | "personal_account";
+            /**
+             * @description Why the plan is unknown, only with `plan_unknown`.
+             * @enum {string}
+             */
+            planReason?: "not_allowed" | "unrecognized" | "no_answer";
+            /** @description GitHub's name of the plan, only with `ok`. */
+            plan?: string;
+            includedUsd?: number;
+            usedUsd?: number;
+            remainingUsd?: number;
+            /** @description The month's compute minutes on the same repositories, paid ones included. */
+            usedMinutes?: number;
         };
         GitHubApp: {
             /** @description Whether the running board reads with this app now. Saving or removing an app applies at once, so a saved app is active as soon as it is saved. */
@@ -13275,6 +13348,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionError"];
+                };
+            };
+        };
+    };
+    getActionsAllowance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts and what is left for each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionsAllowance"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The saved settings could not be read. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
