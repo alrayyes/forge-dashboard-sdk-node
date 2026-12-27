@@ -3981,6 +3981,23 @@ export interface components {
             id: number;
             showOnBoard: boolean;
         };
+        /**
+         * @description A pull request's place in its GitHub merge queue, or why it left the
+         *     queue without merging. Absent on every other pull request.
+         */
+        MergeQueuePlace: {
+            /** @enum {string} */
+            state: "queued" | "dropped";
+            /** @description The position GitHub gives a queued pull request. */
+            position?: number;
+            /** @description GitHub says the queued pull request can't merge as it is. */
+            unmergeable?: boolean;
+            /**
+             * @description Why a dropped pull request left. `none` is GitHub giving no reason,
+             *     `other` one this service doesn't know.
+             */
+            reason?: string;
+        };
         /** @description Which repo a repo-level action targets. */
         WebhookEnsureRequest: {
             forge: components["schemas"]["Forge"];
@@ -6302,6 +6319,7 @@ export interface components {
              *     that already merged and was not retargeted) is not flagged.
              */
             stack: null | components["schemas"]["StackPosition"];
+            mergeQueuePlace?: components["schemas"]["MergeQueuePlace"];
             /**
              * @description The open pull request this one is stacked on, or null when its
              *     base is not another open pull request's head.
