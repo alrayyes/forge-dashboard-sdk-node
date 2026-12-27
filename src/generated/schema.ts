@@ -5626,7 +5626,8 @@ export interface components {
             /**
              * @description True while the rows shown for this forge are the ones the last run
              *     saved and no fetch from the forge has answered in time since the
-             *     app started. `reachable` is then false and errorKind is absent: it
+             *     server started, or since it began reading the forge again (see
+             *     `startingReason`). `reachable` is then false and errorKind is absent: it
              *     is not in error, it has not been heard from. A first fetch that
              *     passes the scheduled deadline of three minutes, and a pass skipped
              *     behind it, leave this entry as it is, and the late answer is
@@ -5642,11 +5643,23 @@ export interface components {
              */
             starting?: boolean;
             /**
+             * @description Why the forge has not been heard from, present only while
+             *     `starting` is true. "server_start" means the server has just
+             *     started. "reconnect" means the server kept running and is reading
+             *     the forge again, after a forge was connected or its settings
+             *     changed. A settings change reads every forge again, so each one
+             *     with saved rows that has not answered yet says "reconnect". A
+             *     client words the two differently, and treats the rows and their
+             *     actions the same way for both.
+             * @enum {string}
+             */
+            startingReason?: "server_start" | "reconnect";
+            /**
              * @description Why the rows shown for this forge are not from the latest read,
              *     while the forge is not down. "starting" is the same fact as
              *     the `starting` flag, and goes when that flag does: the rows are the
              *     ones the last run saved and no fetch from the forge has answered in
-             *     time since the app started.
+             *     time, for the reason `startingReason` gives.
              *     "slow" means the forge has not answered yet and is not counted as
              *     down. Either a refresh a person asked for stopped waiting after one
              *     minute and the fetch is still running, which counts as no miss, or
@@ -5701,8 +5714,8 @@ export interface components {
             /**
              * Format: date-time
              * @description Present when the last refresh against this forge failed, or the
-             *     forge has not been asked yet since the app started (see
-             *     starting), and the pull requests, issues and repos in the
+             *     forge has not been asked yet (see
+             *     starting and startingReason), and the pull requests, issues and repos in the
              *     response are the last good ones, fetched at this time, instead of
              *     none. Cleared, with the forge reading as reachable again, once a
              *     webhook refresh has made every repo of the forge current, even
