@@ -7675,7 +7675,8 @@ export interface components {
          *     each is shown. Pull requests are grouped by their `kind`, and leave out
          *     ignored repos, drafts and hidden pull requests whatever `includeDrafts`
          *     and `includeHidden` ask for. Always present, with zeros when there is
-         *     nothing. Main branches aren't counted: a client counts the rows.
+         *     nothing. Main branches aren't counted: a client counts the rows,
+         *     apart from the failed runs and deployments in `needsYou`.
          *     `leakedSecrets` is the one fact about them: how many open leaked
          *     secrets the followed repositories have, for the key on the Branches
          *     link. It is a count only; the alerts are served to a signed-in session
@@ -7683,6 +7684,7 @@ export interface components {
          *     milestones are open.
          */
         CountsByKind: {
+            needsYou?: components["schemas"]["NeedsYouCount"];
             regular: components["schemas"]["NavPullRequestCount"];
             dependency: components["schemas"]["NavPullRequestCount"];
             release: components["schemas"]["NavPullRequestCount"];
@@ -7705,6 +7707,26 @@ export interface components {
              */
             milestones?: components["schemas"]["NavIssueCount"];
         };
+        /**
+         * @description How much needs the account, for the number beside the avatar. Left out
+         *     until every list has been read once, so an unread list never looks like
+         *     nothing to do. MCP's `get_dashboard` leaves it out, like the lists it
+         *     counts.
+         */
+        NeedsYouCount: {
+            /** @description Open lines, hidden and dismissed ones left out. */
+            total: number;
+            /** @description The open lines that report something broken or exposed. A forge notification and an access token running out only warn. */
+            urgent: number;
+            /**
+             * @description The lists that could not be read in full. Their last lines are still
+             *     counted, so `total` covers what is known. A list the forge refuses,
+             *     for a missing permission or a feature that is off, is not named.
+             */
+            unread: components["schemas"]["NeedsYouList"][];
+        };
+        /** @enum {string} */
+        NeedsYouList: "leaked-secrets" | "vulnerability-reports" | "offline-runners" | "access-changes" | "push-mirrors" | "forge-notifications" | "main-branches" | "access-tokens";
         /**
          * @description How many draft pull requests the board left out, by `kind`. Always
          *     present, with zeros when there is nothing hidden or the request set
