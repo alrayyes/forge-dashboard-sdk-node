@@ -2501,6 +2501,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checks/scheduled-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the failed jobs of a failed scheduled run, on demand
+         * @description The failed jobs behind one of a row's `scheduledFailures`, so a client
+         *     can read each one's output through `/api/v1/checks/log`. The run is the
+         *     one the dashboard keeps for the workflow; the caller does not name it.
+         *
+         *     On GitHub these are the jobs of the run's newest attempt that failed or
+         *     timed out; on Forgejo, the jobs that failed. A run with none, a run
+         *     whose jobs are gone, a Forgejo with no job list and a run with more
+         *     jobs than can be read answer 200 with an empty list and a `reason`.
+         *
+         *     Only for a repository the dashboard tracks for you; any other answers
+         *     404 without asking the forge.
+         */
+        get: operations["getScheduledRunFailedJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checks/log": {
         parameters: {
             query?: never;
@@ -7872,6 +7902,25 @@ export interface components {
              */
             committedAt: string | null;
         };
+        /** @description One job of a workflow run that failed. */
+        FailedJob: {
+            /** @description The id to pass to GET /api/v1/checks/log. */
+            jobId: number;
+            /** @description The job's name. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When the job finished. Absent when the forge didn't say.
+             */
+            completedAt?: string;
+            /** @description Which attempt of the run or job this is. Absent when the forge didn't say. */
+            attempt?: number;
+        };
+        ScheduledRunFailedJobs: {
+            jobs: components["schemas"]["FailedJob"][];
+            /** @description Why `jobs` is empty, as a sentence a person can read. Absent otherwise. */
+            reason?: string;
+        };
         /** @description A scheduled workflow whose newest finished run failed. */
         ScheduledFailure: {
             /**
@@ -12997,6 +13046,104 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getScheduledRunFailedJobs: {
+        parameters: {
+            query: {
+                forge: components["schemas"]["Forge"];
+                /** @description "owner/repo" of the repository the workflow is in. */
+                fullName: string;
+                /** @description Matching a ScheduledFailure.workflow. */
+                workflow: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run's failed jobs, or why there are none to read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledRunFailedJobs"];
+                };
+            };
+            /** @description A missing or malformed parameter, no credentials saved for the forge, or a forge that can't list jobs. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge refused to list the run's jobs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The repository isn't on your board, or no failed scheduled run of the workflow is listed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge is limiting requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The stored runs or settings could not be read. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge did not answer usably. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Your repositories aren't loaded yet. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
