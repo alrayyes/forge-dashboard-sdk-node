@@ -2750,7 +2750,7 @@ export interface paths {
          *     An organization needs the App's optional organization permissions
          *     `organization_administration` and `organization_plan`, both read. A
          *     personal account needs the App's optional account permission Plan
-         *     read, added by hand and approved by that person.
+         *     read, added by hand and authorized by that person.
          *     A reading is kept for 15 minutes, and a failed or refused one for one
          *     minute.
          */
@@ -3695,6 +3695,13 @@ export interface components {
              * @enum {string}
              */
             planReason?: "not_allowed" | "unrecognized" | "no_answer";
+            /**
+             * @description Only with `not_allowed`, and only for the linked account: the App
+             *     asks for the account permission Plan and GitHub refused the read
+             *     all the same. The person has to authorize the App again, by linking
+             *     the account again. GitHub sends no email about it.
+             */
+            approvalNeeded?: boolean;
             /** @description GitHub's name of the plan, only with `ok`. */
             plan?: string;
             includedUsd?: number;
