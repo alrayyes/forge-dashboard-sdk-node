@@ -4247,12 +4247,15 @@ export interface components {
          *     word added after the server was written. It is not queued and has not
          *     failed, and the page shows it as unknown.
          *
-         *     "waiting" is a GitHub workflow run held until a maintainer approves
-         *     it. It has no jobs yet, so it is not queued and has not failed; its
-         *     `url` is the run's page, where the approve button is. A check run
-         *     that finishes as `action_required` is the other shape of the same
-         *     wait: it is "completed" with that conclusion. The page treats the
-         *     two alike.
+         *     "waiting" is something a person has to approve before it starts. It is
+         *     a GitHub workflow run held until a maintainer approves it, which has no
+         *     jobs yet and no `jobId`, or a job waiting for a deployment review,
+         *     which has one. Neither is queued or has failed, and `url` is its page.
+         *     A job of a run with no review waiting, only a wait timer, stays
+         *     "queued". GitHub doesn't say which job waits for which, so in a run
+         *     with a review waiting, a job on a wait timer reads "waiting" too. A
+         *     check run that finishes as `action_required` is the other shape of the same wait: it
+         *     is "completed" with that conclusion. The page treats them alike.
          * @enum {string}
          */
         CheckStatus: "queued" | "in_progress" | "completed" | "waiting" | "unknown";
@@ -4330,8 +4333,9 @@ export interface components {
              */
             runId?: number;
             /**
-             * @description Present and true when the check is a run waiting for an approval
-             *     that `POST /api/v1/checks/approve-run` can give. A client decides
+             * @description Present and true when the check is a held run, or a job waiting for
+             *     a deployment review, that `POST /api/v1/checks/approve-run` can
+             *     approve. With a `jobId` it is a deployment. A client decides
              *     on this, not on the forge.
              */
             approvable?: boolean;
@@ -6222,10 +6226,11 @@ export interface components {
             requestedReviewerLogins: string[];
             /**
              * @description True when GitHub is holding a workflow run on the head commit
-             *     until someone approves it: its rollup counts a check run
-             *     as ACTION_REQUIRED. Those runs also keep `ci` at failure when
-             *     nothing else is running, so a client reads this to say "waiting
-             *     for approval" rather than "check failed". It can be true while
+             *     until someone approves it (its rollup counts a check run as
+             *     ACTION_REQUIRED), or a job of it waits for a deployment review.
+             *     Those runs also keep `ci` at failure when nothing else is running,
+             *     so a client reads this to say "waiting for approval" rather than
+             *     "check failed". It can be true while
              *     `ci` is pending (other runs are going) or failing for another
              *     reason too. Always present; false on Forgejo, which has no
              *     such state.
@@ -7747,7 +7752,7 @@ export interface components {
          *     was cancelled (a newer push or a person stopped it, so nothing broke),
          *     "awaiting_approval" when GitHub holds the commit's workflow runs until
          *     a maintainer approves them (they create no check runs, so nothing
-         *     runs), "unknown" when nothing failed and nothing is running but a job
+         *     runs), or when a run waits for a deployment review, "unknown" when nothing failed and nothing is running but a job
          *     is in a state the server cannot grade (it is not a pass, and nothing
          *     says it is still going), "passed" when all finished green, "none" when
          *     the commit has no pipeline at all (or the repository has no commit
@@ -8102,7 +8107,8 @@ export interface components {
         };
         /**
          * @description Whether a workflow run on a pull request's head commit waits for
-         *     someone to approve it. "waiting" and "not_waiting" are answers;
+         *     someone to approve it, a deployment review included.
+         *     "waiting" and "not_waiting" are answers;
          *     "unknown" is no answer (the forge's rollup was of an earlier commit,
          *     or was not read), and a client must show it as neither waiting nor
          *     approved. Always present. Forgejo has no such state and says
