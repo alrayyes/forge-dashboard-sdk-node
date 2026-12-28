@@ -3657,6 +3657,8 @@ export interface components {
             authorizeUrl: string;
         };
         GitHubAppStatus: {
+            /** @description An unfinished replacement of the saved app, or null. */
+            replacement: components["schemas"]["GitHubAppReplacement"] | null;
             /** @description The app in effect, or null when there is none. */
             app: components["schemas"]["GitHubApp"] | null;
             /** @description False when the server has no `ENCRYPTION_KEY`, so no secret can be saved. */
@@ -3673,6 +3675,28 @@ export interface components {
                 /** @description The app's setup URL, with "Redirect on update" on. */
                 setup: string;
             };
+        };
+        GitHubAppReplacement: {
+            /** @description True once GitHub no longer knows the old app. The board then has no app in use. */
+            oldAppGone: boolean;
+            /**
+             * @description True while GitHub rejects the saved key or doesn't know the app and
+             *     the board has not switched off it yet. `POST
+             *     .../github/app/replacement/check` does that.
+             */
+            oldAppMissing: boolean;
+            /** @description The login that owned the old app, and is to own the new one. */
+            owner: string;
+            /**
+             * @description GitHub's kind for the owner. A client sends `owner` to the manifest
+             *     request only for `Organization`, and treats another value as
+             *     `User`.
+             */
+            ownerType: string;
+            /** @description The old app's Advanced page on GitHub, where it is deleted. Empty when its slug is not known. */
+            deleteUrl: string;
+            /** @description The owner's list of GitHub Apps. */
+            appsUrl: string;
         };
         ActionsAllowance: {
             /** @description The calendar month in UTC, as `2026-03`. */
