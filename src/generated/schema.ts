@@ -4026,11 +4026,29 @@ export interface components {
             position?: number;
             /** @description GitHub says the queued pull request can't merge as it is. */
             unmergeable?: boolean;
+            /** @description Why a dropped pull request left, as a row's box. Absent while queued. */
+            notice?: components["schemas"]["Notice"];
             /**
              * @description Why a dropped pull request left. `none` is GitHub giving no reason,
              *     `other` one this service doesn't know.
              */
             reason?: string;
+        };
+        /**
+         * @description A reason as a row shows it in a box: a title of a few words and one
+         *     short line. A sentence that would name the forge says "the forge", and
+         *     the page puts the forge's label in its place.
+         */
+        Notice: {
+            /** @description How serious it is. Treat one you don't know as `warning`. */
+            level: string;
+            title: string;
+            line: string;
+            /**
+             * @description Show this in place of `line` while the forge isn't answering, when
+             *     `line` would ask for something that can't be done then.
+             */
+            unansweredLine?: string;
         };
         /** @description Which repo a repo-level action targets. */
         WebhookEnsureRequest: {
@@ -4097,6 +4115,12 @@ export interface components {
              *     label (`ForgeCapabilities.label`) in its place.
              */
             message: string;
+            /**
+             * @description The reason as a row's box, on a `stopped` status that has short
+             *     words for it. Absent otherwise, and the row then shows its pill and
+             *     `message`.
+             */
+            notice?: components["schemas"]["Notice"];
         };
         AutoMergedPullRequest: {
             forge: components["schemas"]["Forge"];
@@ -6715,6 +6739,12 @@ export interface components {
             status: null | components["schemas"]["PullRequestStatus"];
             autoMerge?: components["schemas"]["AutoMergeStatus"];
             /**
+             * @description The row's box for a conflict the forge hasn't confirmed. Present
+             *     only then, beside `status`, which says something else while the
+             *     forge isn't answering.
+             */
+            conflictNotice?: components["schemas"]["Notice"];
+            /**
              * @description True on a pull request the user hid. Only present when the request
              *     set `includeHidden=true`: without it a hidden pull request isn't
              *     in the list at all.
@@ -7309,6 +7339,13 @@ export interface components {
              *     that waits on checks has a primary rebase and no `action` here.
              */
             action?: string;
+            /**
+             * @description The reason as a row's box: an empty pull request, a stacked one, one
+             *     the forge blocks, one whose only run was cancelled and one waiting
+             *     for approval. Absent for every other reason, and a client then shows
+             *     `message` and `next`.
+             */
+            notice?: components["schemas"]["Notice"];
         };
         /**
          * @description Where a pull request stands on code review. The whole object is
