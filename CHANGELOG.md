@@ -1,5 +1,12 @@
 # Changelog
 
+## [60.23.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v60.22.0...v60.23.0) (2026-12-28)
+
+
+### Features
+
+* **spec:** regenerate types from forge-dashboard openapi.yaml ([#1136](https://github.com/alrayyes/forge-dashboard-sdk-node/issues/1136)) ([260a24c](https://github.com/alrayyes/forge-dashboard-sdk-node/commit/260a24c06f8827ceae15ec5da5ba5042f050f421))
+
 ## [60.22.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v60.21.0...v60.22.0) (2026-12-28)
 
 
