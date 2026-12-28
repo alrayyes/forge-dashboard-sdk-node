@@ -5991,6 +5991,8 @@ export interface components {
             brandMark: string | null;
             /** @description Whether this forge's notifications can mark a pull request or issue as needing the account. A client doesn't offer to filter to what needs you when no connected forge says `true`. Optional so a client written before it still reads the object; the server always sends it. */
             notificationMarks?: boolean;
+            /** @description Whether accounts on this forge can have a monthly Actions allowance, so that `GET /api/v1/actions-allowance` may answer with one. A client holds a place for it while it reads only when a connected forge says `true`. Optional so a client written before it still reads the object; the server always sends it. */
+            actionsAllowance?: boolean;
             /** @description Whether the forge counts requests. `limited` means it does and reports a budget in `rateLimits`; a `limited` forge with no budget in `rateLimits` has not reported one, and a client says so. `unlimited` means the forge has no request limit, so there is never a budget to report and a client says it has no limit. `unreported` means the server has no answer for this forge, which is not the same as `unlimited`; a client says nothing was reported. A client treats a value it doesn't know like `unreported` and doesn't guess from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it. */
             rateLimitKind?: string;
             /**
