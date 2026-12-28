@@ -8311,6 +8311,11 @@ export interface components {
              * @enum {string}
              */
             kind: "mention" | "assigned" | "reviewRequest";
+            /**
+             * @description Every reason that holds, in the order review request, assigned,
+             *     mention. It includes `kind`.
+             */
+            kinds: ("mention" | "assigned" | "reviewRequest")[];
             isPullRequest: boolean;
             /**
              * Format: date-time
