@@ -7777,6 +7777,10 @@ export interface components {
             releases: number;
             bots: number;
         };
+        ConnectedForge: {
+            forge: components["schemas"]["Forge"];
+            capabilities: components["schemas"]["ForgeCapabilities"];
+        };
         Dashboard: {
             /**
              * @description The signed-in user's queued actions, waiting and finished in the
@@ -7897,6 +7901,15 @@ export interface components {
              */
             hiddenPullRequests?: number;
             forges: components["schemas"]["ForgeHealth"][];
+            /**
+             * @description Every forge the user is connected to, with what it can do, also
+             *     one `forges` has no entry for yet: a webhook or a stored list can
+             *     show a forge's rows before its first full read. A client takes a
+             *     forge's label and `brandMark` from here as well as from `forges`.
+             *     It says nothing about health. Always present on
+             *     GET /api/v1/dashboard; the stream's `board` event leaves it out.
+             */
+            connectedForges?: components["schemas"]["ConnectedForge"][];
             /** @description Present only while every configured forge carries a `failure`, and those failures were recorded within three minutes of each other. It says whether that looks like this server's own fault (its network, DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works. The page words it; the server only reports the facts. */
             sharedFailure?: components["schemas"]["SharedFailure"];
             pullRequests: components["schemas"]["PullRequest"][];
