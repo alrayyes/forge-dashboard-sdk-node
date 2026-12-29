@@ -6437,6 +6437,53 @@ export interface components {
              */
             closedCount?: number;
         };
+        /**
+         * @description One "Needs you" approval line: the runs of one pull request's or default
+         *     branch's head commit that wait for an approval the linked user can
+         *     give. GitHub only. Approve each with POST /api/v1/checks/approve-run,
+         *     sending its `runId` and `headSha`, and the pull request's number for a
+         *     pull request. An approved run leaves the list at once.
+         */
+        Approval: {
+            /**
+             * @description Names this line to POST /api/v1/needs-you/hide and /unhide, as kind
+             *     `approval`. It names the head commit, so a hidden line comes back
+             *     after a new push. Send it back as it is, and don't read anything
+             *     into it.
+             */
+            hideId: string;
+            /** @description True while this line is hidden. Absent otherwise. */
+            hidden?: boolean;
+            /**
+             * Format: date-time
+             * @description When the hide ends. Absent for a hide with no end.
+             */
+            hiddenUntil?: string;
+            runs: components["schemas"]["ApprovalRun"][];
+        };
+        /** @description One workflow run waiting for an approval. */
+        ApprovalRun: {
+            /** Format: int64 */
+            runId: number;
+            /** @description The workflow's name, as the run gives it. */
+            name: string;
+            /** @description The run's page on the forge. */
+            url: string;
+            /** @description The commit the run is of. */
+            headSha: string;
+            /** @description Owner of the repository that commit is in, a fork's for a pull request from a fork. */
+            headOwner: string;
+            /**
+             * @description True when the run waits for a deployment review, false when it waits
+             *     to be allowed to start.
+             */
+            deployment: boolean;
+            /**
+             * Format: date-time
+             * @description When the run was created. Absent when the forge doesn't say.
+             */
+            since?: string;
+        };
         PullRequest: {
             milestone?: components["schemas"]["PullRequestMilestone"];
             forge: components["schemas"]["Forge"];
@@ -6626,6 +6673,13 @@ export interface components {
              */
             awaitingWorkflowApproval: boolean;
             runAwaitingApproval: components["schemas"]["ApprovalWait"];
+            /**
+             * @description The runs of the head commit the linked user can approve. Present
+             *     exactly when the pull request has a "Needs you" approval line, so
+             *     it also says the row has a wait to approve. Absent otherwise, and
+             *     on Forgejo.
+             */
+            approval?: components["schemas"]["Approval"];
             /**
              * @description True while `checks`, `ci` and `mergeStatus` were read before a
              *     delivery the server trusts said they moved, and the pull request
@@ -7973,9 +8027,12 @@ export interface components {
          *     counts.
          */
         NeedsYouCount: {
-            /** @description Open lines, hidden and dismissed ones left out. */
+            /**
+             * @description Open lines, hidden and dismissed ones left out. Each pull request
+             *     and default branch with an `approval` is one line, drafts too.
+             */
             total: number;
-            /** @description The open lines that report something broken or exposed. A forge notification and an access token running out only warn. */
+            /** @description The open lines that report something broken or exposed, or a run held up until you approve it. A forge notification and an access token running out only warn. */
             urgent: number;
             /**
              * @description The lists that could not be read in full. Their last lines are still
@@ -8559,6 +8616,12 @@ export interface components {
              *     there are none.
              */
             scheduledFailures?: components["schemas"]["ScheduledFailure"][];
+            /**
+             * @description The runs of the newest commit the linked user can approve. Present
+             *     exactly when the branch has a "Needs you" approval line. Absent
+             *     otherwise, and on Forgejo.
+             */
+            approval?: components["schemas"]["Approval"];
             /**
              * @description Where the repository is deployed, one entry per environment, failed
              *     ones first. Absent when there are none, when the read was refused
