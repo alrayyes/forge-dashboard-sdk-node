@@ -9241,8 +9241,30 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "waiting" | "approval";
-            /** @description True when you are one of the reviewers it waits for. Absent otherwise. */
+            /**
+             * @description True when you can approve it here: you are one of the reviewers
+             *     it waits for and nothing else is in the way. Absent otherwise.
+             *     To approve, send runId and fullSha (as expectedHeadSha) to
+             *     POST /api/v1/checks/approve-run.
+             */
             canApprove?: boolean;
+            /**
+             * @description Why canApprove is false, on an "approval" attempt. Absent
+             *     otherwise. "no_linked_account": the server uses a GitHub App
+             *     and you have not linked your account, so it can't tell whether
+             *     you are a reviewer. "missing_permission": the App installation
+             *     lacks Deployments write. A newly accepted permission counts
+             *     once GitHub's webhook for it arrives, else within an hour. "not_reviewer": you
+             *     are not one of the required reviewers.
+             * @enum {string}
+             */
+            cannotApprove?: "no_linked_account" | "missing_permission" | "not_reviewer";
+            /**
+             * @description Every environment of this run that one approval deploys to, by
+             *     name, this one among them: approval covers the whole run.
+             *     Present only when canApprove is true.
+             */
+            environments?: string[];
         };
         /** @description The newest finished deployment to one environment of a repository. */
         MainBranchDeployment: {
