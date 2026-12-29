@@ -8275,6 +8275,33 @@ export interface components {
              *     otherwise, or when the server didn't see it start.
              */
             failingSince: string | null;
+            /**
+             * @description Set when a run that was due more than two hours ago never started,
+             *     as of `lastRunReadAt`. Due times since the last scheduled run was
+             *     made are counted, and none before `since`. A run started by hand,
+             *     or a rerun, changes nothing. Null otherwise, and always null when
+             *     `lastRunStatus` is `unknown`, the workflow is turned off, a run
+             *     waits for approval, or a line has an `error`. Forgejo doesn't say
+             *     whether a workflow is turned off, so a missed one there may be.
+             */
+            missed: components["schemas"]["MissedSchedule"] | null;
+        };
+        MissedSchedule: {
+            /**
+             * Format: date-time
+             * @description When the last scheduled run was made, null when there never was one.
+             */
+            lastRunAt: string | null;
+            /**
+             * Format: date-time
+             * @description The oldest due time no run started for.
+             */
+            firstDueAt: string;
+            /**
+             * @description How many times it was due since. Counting stops at 1000, so 1000
+             *     means that many or more.
+             */
+            dueCount: number;
         };
         ScheduleLine: {
             cron: string;
