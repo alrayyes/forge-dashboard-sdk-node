@@ -4669,7 +4669,11 @@ export interface components {
          * @enum {string}
          */
         IssueState: "open" | "closed" | "unknown";
-        /** @description One issue a pull request will close when it merges. */
+        /**
+         * @description One issue a pull request will close when it merges. On Forgejo the
+         *     number comes from a closing keyword in the description, so it can
+         *     name a pull request; `kind` says which.
+         */
         ClosingIssue: {
             relation: components["schemas"]["IssueRelation"];
             state: components["schemas"]["IssueState"];
@@ -4699,6 +4703,13 @@ export interface components {
              *     the pill without it. Text, never markup.
              */
             title?: string;
+            /**
+             * @description What the number points at. Always `issue` on GitHub, which
+             *     closes issues only. On Forgejo, left out when the board does not
+             *     hold the target, since it could be either.
+             * @enum {string}
+             */
+            kind?: "issue" | "pullRequest";
         };
         /**
          * @description One issue or pull request a pull request mentions or references
@@ -4737,6 +4748,12 @@ export interface components {
              *     never markup.
              */
             title?: string;
+            /**
+             * @description What the number points at, when the board holds it. Left out when
+             *     it does not, since the address is written the same for both.
+             * @enum {string}
+             */
+            kind?: "issue" | "pullRequest";
         };
         /**
          * @description One open pull request that relates to an issue: it will close it when it
