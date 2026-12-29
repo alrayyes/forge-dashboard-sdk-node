@@ -2597,6 +2597,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scheduled-workflows/rerun-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+         * @description Asks the forge to rerun the failed jobs of the failed scheduled run the
+         *     dashboard keeps for one workflow: the one behind a row's
+         *     `scheduledFailures`. The caller names the workflow, never the run. It
+         *     answers once the forge has queued the jobs, not when they finish. The
+         *     rerun keeps the run's id, so one that passes ends the workflow's streak
+         *     of failures.
+         *
+         *     `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+         *     beforehand whether this works. When it says no, the call answers 409 with
+         *     an `ActionError` and the forge is not asked. A connection that lacks the
+         *     permission to rerun is only found out here, as a 403.
+         *
+         *     Only for a repository the dashboard tracks.
+         */
+        post: operations["rerunScheduledRunChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checks/scheduled-run": {
         parameters: {
             query?: never;
@@ -8276,6 +8308,12 @@ export interface components {
              */
             failingSince: string | null;
             /**
+             * @description Whether the failed run held for this workflow can be rerun with POST
+             *     /api/v1/scheduled-workflows/rerun-checks. Null when no failed run is
+             *     held, or when lastRun passed.
+             */
+            rerun: components["schemas"]["ScheduledRerun"] | null;
+            /**
              * @description Set when a run that was due more than two hours ago never started,
              *     as of `lastRunReadAt`. Due times since the last scheduled run was
              *     made are counted, and none before `since`. A run started by hand,
@@ -8354,6 +8392,38 @@ export interface components {
              * @description When the run finished, or null when the forge didn't say.
              */
             finishedAt: string | null;
+            rerun?: components["schemas"]["ScheduledRerun"];
+        };
+        /**
+         * @description Whether a failed scheduled run can be rerun with POST
+         *     /api/v1/scheduled-workflows/rerun-checks, going by what the server
+         *     already knows. It doesn't ask the forge, so a connection that lacks the
+         *     permission to rerun still says it is available.
+         */
+        ScheduledRerun: {
+            /**
+             * Format: int64
+             * @description The failed run's id on the forge.
+             */
+            runId: number;
+            /** @description Whether it can be rerun. */
+            available: boolean;
+            /**
+             * @description Why it can't. Absent when it can. `rerun_unsupported` is a forge with
+             *     no rerun route, such as Forgejo older than version 17.
+             *     `run_too_old` is a GitHub run that finished more than 30 days ago.
+             * @enum {string}
+             */
+            code?: "forge_unreachable" | "rate_limited" | "rerun_unsupported" | "workflow_disabled" | "run_too_old";
+            /** @description The same in words, to show as written. Absent when it can. */
+            reason?: string;
+        };
+        ScheduledRerunRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo". */
+            fullName: string;
+            /** @description The workflow's file name, such as "nightly.yml". */
+            workflow: string;
         };
         /** @description One tracked repository and the CI status of its default branch. */
         MainBranch: {
@@ -11069,7 +11139,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description There is no failed Actions job to rerun ("no failed job to rerun"), or the pull request was already merged or closed. */
+            /** @description There is no failed Actions job to rerun ("no failed job to rerun"), or the pull request was already merged or closed. Also when the forge won't rerun it as it is, such as a run already running or over a month old. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13762,6 +13832,109 @@ export interface operations {
             };
         };
     };
+    rerunScheduledRunChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledRerunRequest"];
+            };
+        };
+        responses: {
+            /** @description The failed jobs were queued to rerun. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `workflow` was missing, no credentials are saved for that forge, or that forge's client can't rerun a run. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The connection can't write to Actions on that repository. `code` is `permission`. GitHub also answers 403 for a run that's already running or over a month old, which is a 409 here. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The repository isn't tracked, no failed scheduled run of that workflow is listed, or the forge reports the run doesn't exist. Only the last is an `ActionError`, with `code` `unknown` or `forge_refused`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The run can't be rerun. `code` is `rerun_unsupported` for a GitHub run over 30 days old, a workflow that is turned off or a Forgejo older than version 17, `forge_unreachable` or `rate_limited`. Also when the run has no failed job, or the forge won't rerun it as it is, such as a run already running or over a month old (`code` is then `forge_refused`, with the forge's sentence as `message`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The stored runs or workflows could not be read. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The repositories aren't loaded yet. Retry shortly. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getScheduledRunFailedJobs: {
         parameters: {
             query: {
@@ -14177,7 +14350,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionError"];
                 };
             };
-            /** @description There is no failed Actions job to rerun on the default branch. */
+            /** @description There is no failed Actions job to rerun on the default branch, or the forge won't rerun the run as it is, such as one already running or over a month old. */
             409: {
                 headers: {
                     [name: string]: unknown;
