@@ -2218,6 +2218,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one environment's recent deployments, on demand
+         * @description The newest deployments (at most 30) of one environment of one GitHub
+         *     repository, newest first. Fetched live on every call, never as part of
+         *     GET /api/v1/main-branches' snapshot: that reads a repository's newest 50
+         *     deployments, shared between all its environments.
+         *
+         *     One GraphQL query, plus one REST request when the newest deployment is
+         *     waiting, to see whether it needs a reviewer.
+         *
+         *     `at` is when a deployment succeeded or failed, not when a later one
+         *     replaced it. An abandoned deployment is left out, as is an unfinished
+         *     one that a newer deployment has passed, and a replaced one that never
+         *     succeeded. An environment with no deployments, or one that doesn't
+         *     exist, answers an empty list.
+         *
+         *     Only repositories on the board are read; any other answers 404 and the
+         *     forge isn't asked.
+         */
+        get: operations["getDeploymentHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/releases/details": {
         parameters: {
             query?: never;
@@ -8985,6 +9020,27 @@ export interface components {
              */
             address?: string;
         };
+        DeploymentHistory: {
+            environment: string;
+            /** @description Every deployment of the environment, on the forge. */
+            historyUrl?: string;
+            /** @description True when there are older deployments of the environment than the ones listed. */
+            more: boolean;
+            /** @description Newest first. */
+            items: components["schemas"]["DeploymentHistoryEntry"][];
+        };
+        DeploymentHistoryEntry: components["schemas"]["EnvironmentDeployment"] & {
+            /**
+             * @description `running` is queued, pending or in progress, `waiting` is held
+             *     with nobody to ask, and `approval` waits for a required
+             *     reviewer. Only the newest deployment can be `running`, `waiting` or
+             *     `approval`.
+             * @enum {string}
+             */
+            state: "success" | "failed" | "running" | "waiting" | "approval";
+            /** @description True for the deployment the environment runs now. At most one is. */
+            live: boolean;
+        };
         FinishedDeployment: components["schemas"]["EnvironmentDeployment"] & {
             /** @enum {string} */
             state: "success" | "failed";
@@ -13199,6 +13255,87 @@ export interface operations {
             };
             /** @description The stored list could not be read. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDeploymentHistory: {
+        parameters: {
+            query: {
+                /** @description Only `github` has deployments. */
+                forge: components["schemas"]["Forge"];
+                /** @description "owner/repo", matching a MainBranch.fullName from GET /api/v1/main-branches. */
+                fullName: string;
+                /** @description Matching an Environment.name from GET /api/v1/main-branches. */
+                environment: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The environment's recent deployments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentHistory"];
+                };
+            };
+            /** @description `environment` was empty or too long, `fullName` wasn't "owner/repo" or was too long, no credentials are saved for that forge, or that forge has no deployments. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rejected the request as unauthorized: your connection's permissions don't cover reading deployments. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The repository isn't on your board, or the forge reported it doesn't exist (or isn't visible to this token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rate-limited the request. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedError"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
