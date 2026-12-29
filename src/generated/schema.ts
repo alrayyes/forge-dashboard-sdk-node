@@ -8445,6 +8445,21 @@ export interface components {
              */
             registryReleases?: components["schemas"]["PublishedPackage"][];
             /**
+             * @description What is live, failed, waiting and running in each deployment
+             *     environment. Absent when the repository has none, when the read
+             *     was refused and for a Forgejo row. Kept with the row, so reading it
+             *     costs no forge request.
+             */
+            environments?: components["schemas"]["Environments"];
+            /**
+             * @description Why `environments` is missing or old. "forbidden" means the token or
+             *     the App may not read this repository's deployments. "unreadable"
+             *     means the read failed, and `environments` then holds the last
+             *     answer, when there is one. Absent otherwise.
+             * @enum {string}
+             */
+            environmentsError?: "forbidden" | "unreadable";
+            /**
              * Format: date-time
              * @description Set when this row is the last known one because its forge, its
              *     installation or its repository couldn't be read, or the rate limit
@@ -8795,6 +8810,98 @@ export interface components {
              * @description When the oldest of those commits was committed, or null when the forge didn't say.
              */
             oldestCommittedAt: string | null;
+        };
+        /** @description The deployment environments of one repository. Torn-down ones are left out. */
+        Environments: {
+            /**
+             * @description How many environments the deployments read name, which may be more
+             *     than `items` holds. When `historyComplete` is false it is a floor.
+             */
+            total: number;
+            /**
+             * @description True when every deployment of the repository was read, so an item
+             *     with no `live` has never had a success. False when only the newest
+             *     50 were read.
+             */
+            historyComplete: boolean;
+            /**
+             * @description Ordered by name. Holds every environment whose last finished
+             *     deployment failed or whose attempt is waiting, then the most
+             *     recently deployed up to ten.
+             */
+            items: components["schemas"]["Environment"][];
+        };
+        /**
+         * @description One environment, as separate facts. An unfinished `attempt` never
+         *     replaces `finished`: a retry of a failed deployment is both.
+         */
+        Environment: {
+            name: string;
+            /** @description The environment's deployments on the forge. */
+            historyUrl?: string;
+            /** @description The newest deployment that succeeded or failed. */
+            finished?: components["schemas"]["FinishedDeployment"];
+            /**
+             * @description The newest successful deployment still active, or failing that the
+             *     newest replaced one that had succeeded. Absent when none is known.
+             */
+            live?: components["schemas"]["EnvironmentDeployment"];
+            /** @description The newest deployment, while it hasn't finished. An abandoned one is never reported. */
+            attempt?: components["schemas"]["DeploymentAttempt"];
+            /**
+             * @description How many commits the default branch holds beyond `live`. 0 is up to
+             *     date. Absent when it isn't known, so a client never shows a missing
+             *     count as 0.
+             */
+            behind?: number;
+        };
+        EnvironmentDeployment: {
+            /** @description The tag that was deployed. Absent when a branch or a bare commit was. */
+            tag?: string;
+            /** @description The deployed commit, shortened to seven characters. */
+            sha: string;
+            /** @description The deployed commit. */
+            fullSha: string;
+            /**
+             * Format: date-time
+             * @description When it succeeded or failed, or for an attempt when it got to its
+             *     state. Absent when the forge didn't say.
+             */
+            at?: string;
+            /** @description Who started the deployment. */
+            actor?: {
+                login: string;
+                avatarUrl?: string;
+                url?: string;
+            };
+            /**
+             * Format: int64
+             * @description The GitHub Actions run that made the deployment. Absent when its link names none.
+             */
+            runId?: number;
+            /** @description That run's page. Only a run of the same repository on the same host is sent. */
+            runUrl?: string;
+            /**
+             * @description Where the environment is served, as the deployment reports it. Only
+             *     an http or https address without a user name or password is sent,
+             *     and the server never fetches it.
+             */
+            address?: string;
+        };
+        FinishedDeployment: components["schemas"]["EnvironmentDeployment"] & {
+            /** @enum {string} */
+            state: "success" | "failed";
+        };
+        DeploymentAttempt: components["schemas"]["EnvironmentDeployment"] & {
+            /**
+             * @description "running" is queued, pending or in progress. "approval" waits
+             *     for a required reviewer. "waiting" is held by anything else,
+             *     such as a wait timer.
+             * @enum {string}
+             */
+            state: "running" | "waiting" | "approval";
+            /** @description True when you are one of the reviewers it waits for. Absent otherwise. */
+            canApprove?: boolean;
         };
         /** @description The newest finished deployment to one environment of a repository. */
         MainBranchDeployment: {
