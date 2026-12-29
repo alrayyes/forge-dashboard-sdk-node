@@ -8004,7 +8004,8 @@ export interface components {
          *     ignored repos, drafts and hidden pull requests whatever `includeDrafts`
          *     and `includeHidden` ask for. Always present, with zeros when there is
          *     nothing. Main branches aren't counted: a client counts the rows,
-         *     apart from the failed runs and deployments in `needsYou`.
+         *     apart from the failed runs, missed scheduled runs and deployments in
+         *     `needsYou`.
          *     `leakedSecrets` is the one fact about them: how many open leaked
          *     secrets the followed repositories have, for the key on the Branches
          *     link. It is a count only; the alerts are served to a signed-in session
@@ -8521,6 +8522,11 @@ export interface components {
             hiddenUntil?: string;
             /** @description The workflow's file name, such as "nightly.yml". */
             workflow: string;
+            /**
+             * @description The workflow's name. Its file name while the server hasn't read
+             *     the repository's workflows.
+             */
+            name: string;
             /** @description The failed run's page on the forge. */
             url: string;
             /** @description The commit the run was on. */
@@ -8531,6 +8537,62 @@ export interface components {
              */
             finishedAt: string | null;
             rerun?: components["schemas"]["ScheduledRerun"];
+        };
+        /**
+         * @description A scheduled workflow that has stopped starting runs: the same finding as
+         *     `missed` on GET /api/v1/scheduled-workflows. No notification is sent.
+         */
+        MissedScheduledRun: {
+            /** @description The workflow's file name, such as "nightly.yml". */
+            workflow: string;
+            /** @description The workflow's name. */
+            name: string;
+            /** @description The workflow's page on the forge. */
+            url: string;
+            /**
+             * @description `unknown` is a forge that doesn't say whether a workflow is turned
+             *     off, as Forgejo doesn't, so the workflow may be. A turned off
+             *     workflow is never listed.
+             * @enum {string}
+             */
+            state: "active" | "disabledInactivity" | "disabledManually" | "disabledFork" | "unknown";
+            /**
+             * Format: date-time
+             * @description When the last scheduled run was made, null when there never was one.
+             */
+            lastRunAt: string | null;
+            /**
+             * Format: date-time
+             * @description The oldest due time no run started for.
+             */
+            firstDueAt: string;
+            /**
+             * @description How many times it was due since. Counting stops at 1000, so 1000
+             *     means that many or more.
+             */
+            dueCount: number;
+            /**
+             * @description Names this miss to POST /api/v1/needs-you/hide and /unhide, as kind
+             *     `missedSchedule`. It holds over later due times and ends when the
+             *     next scheduled run starts. Send it back as it is, and don't read
+             *     anything into it.
+             */
+            hideId: string;
+            /** @description True while this item is hidden. Absent otherwise. */
+            hidden?: boolean;
+            /**
+             * Format: date-time
+             * @description When the hide ends by itself. Absent when it has no end.
+             */
+            hiddenUntil?: string;
+            /**
+             * @description Whether to offer a run by hand, with POST /api/v1/workflows/run on
+             *     the row's branch. It goes by the workflow file alone and asks the
+             *     forge nothing, so a connection that lacks the permission to run it
+             *     still says it is available. GET /api/v1/workflows says so, and has
+             *     the inputs the run takes.
+             */
+            runByHand: components["schemas"]["RunByHand"];
         };
         /**
          * @description Whether a failed scheduled run can be rerun with POST
@@ -8662,6 +8724,13 @@ export interface components {
              *     there are none.
              */
             scheduledFailures?: components["schemas"]["ScheduledFailure"][];
+            /**
+             * @description Each scheduled workflow of the repository that has stopped starting
+             *     runs, ordered by workflow. It goes by the last read of the
+             *     workflow's newest scheduled run, so it costs no forge request of its
+             *     own. Absent when there are none.
+             */
+            missedSchedules?: components["schemas"]["MissedScheduledRun"][];
             /**
              * @description The runs of the newest commit the linked user can approve. Present
              *     exactly when the branch has a "Needs you" approval line. Absent
