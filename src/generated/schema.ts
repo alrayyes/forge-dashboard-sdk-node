@@ -2695,6 +2695,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checks/scheduled-run/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every job of a workflow's last scheduled run, on demand
+         * @description Every job of the last scheduled run of one workflow, the `lastRun` of
+         *     its row in `/api/v1/scheduled-workflows`: passed, failed, running,
+         *     waiting and skipped, each as a `Check`. The caller does not name the
+         *     run, and the answer says which one it is.
+         *
+         *     On GitHub these are the jobs of the run's newest attempt. A failed job
+         *     names its failed step, and the first few failed jobs carry a log
+         *     excerpt. On Forgejo a failed job carries an `excerptUrl` to read its
+         *     excerpt from. A run with no jobs, a run whose jobs are gone, a Forgejo
+         *     with no job list and a run with more jobs than can be read answer 200
+         *     with an empty list and a `reason`.
+         *
+         *     A finished run is kept for up to ten minutes, so opening it again asks
+         *     the forge nothing. Rerunning it here forgets what was kept.
+         *
+         *     Only for a repository the dashboard tracks for you; any other answers
+         *     404 without asking the forge.
+         */
+        get: operations["getScheduledRunChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checks/log": {
         parameters: {
             query?: never;
@@ -8004,8 +8040,8 @@ export interface components {
          *     ignored repos, drafts and hidden pull requests whatever `includeDrafts`
          *     and `includeHidden` ask for. Always present, with zeros when there is
          *     nothing. Main branches aren't counted: a client counts the rows,
-         *     apart from the failed runs, missed scheduled runs and deployments in
-         *     `needsYou`.
+         *     apart from the failed runs, missed scheduled runs, inactive schedules
+         *     and deployments in `needsYou`.
          *     `leakedSecrets` is the one fact about them: how many open leaked
          *     secrets the followed repositories have, for the key on the Branches
          *     link. It is a count only; the alerts are served to a signed-in session
@@ -8329,6 +8365,12 @@ export interface components {
             /** @description Which attempt of the run or job this is. Absent when the forge didn't say. */
             attempt?: number;
         };
+        ScheduledRunChecks: {
+            checks: components["schemas"]["Check"][];
+            run: components["schemas"]["ScheduleRun"];
+            /** @description Why checks is empty. Absent when it isn't. */
+            reason?: string;
+        };
         ScheduledRunFailedJobs: {
             jobs: components["schemas"]["FailedJob"][];
             /** @description Why `jobs` is empty, as a sentence a person can read. Absent otherwise. */
@@ -8376,7 +8418,9 @@ export interface components {
             /**
              * @description Whether the forge runs it. GitHub turns a workflow off after a
              *     stretch of inactivity, by hand, or in a fork. Forgejo's API has no
-             *     workflow state, so it is `unknown` there.
+             *     workflow state, so it is `unknown` there. A `disabledInactivity`
+             *     one is also listed under Needs you, as `inactiveSchedules` on GET
+             *     /api/v1/main-branches.
              * @enum {string}
              */
             state: "active" | "disabledInactivity" | "disabledManually" | "disabledFork" | "unknown";
@@ -8595,6 +8639,33 @@ export interface components {
             runByHand: components["schemas"]["RunByHand"];
         };
         /**
+         * @description A scheduled workflow GitHub turned off because its repository saw no
+         *     activity for 60 days. It runs again once someone turns it on, on the
+         *     forge. No notification is sent.
+         */
+        InactiveSchedule: {
+            /** @description The workflow's file name, such as "nightly.yml". */
+            workflow: string;
+            /** @description The workflow's name. */
+            name: string;
+            /** @description The workflow's page on the forge, where it is turned on. */
+            url: string;
+            /**
+             * @description Names this line to POST /api/v1/needs-you/hide and /unhide, as kind
+             *     `inactiveSchedule`. A hide without `days` holds until the workflow
+             *     is turned on. Send it back as it is, and don't read anything into
+             *     it.
+             */
+            hideId: string;
+            /** @description True while this item is hidden. Absent otherwise. */
+            hidden?: boolean;
+            /**
+             * Format: date-time
+             * @description When the hide ends by itself. Absent when it has no end.
+             */
+            hiddenUntil?: string;
+        };
+        /**
          * @description Whether a failed scheduled run can be rerun with POST
          *     /api/v1/scheduled-workflows/rerun-checks, going by what the server
          *     already knows. It doesn't ask the forge, so a connection that lacks the
@@ -8731,6 +8802,15 @@ export interface components {
              *     own. Absent when there are none.
              */
             missedSchedules?: components["schemas"]["MissedScheduledRun"][];
+            /**
+             * @description Each scheduled workflow of the repository that GitHub turned off
+             *     for inactivity, ordered by workflow. One turned off by hand, or in a
+             *     fork, isn't listed: `state` on GET /api/v1/scheduled-workflows says
+             *     which it is. It goes by the list of workflows the server already
+             *     reads, so it costs no forge request of its own. Absent when there
+             *     are none.
+             */
+            inactiveSchedules?: components["schemas"]["InactiveSchedule"][];
             /**
              * @description The runs of the newest commit the linked user can approve. Present
              *     exactly when the branch has a "Needs you" approval line. Absent
@@ -14361,6 +14441,104 @@ export interface operations {
                 };
             };
             /** @description The forge did not answer usably. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Your repositories aren't loaded yet. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getScheduledRunChecks: {
+        parameters: {
+            query: {
+                forge: components["schemas"]["Forge"];
+                /** @description "owner/repo" of the repository the workflow is in. */
+                fullName: string;
+                /** @description Matching a ScheduledWorkflow.file. */
+                workflow: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run and its jobs, or why there are none to list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledRunChecks"];
+                };
+            };
+            /** @description A missing or malformed parameter, no credentials saved for the forge, or a forge that can't list jobs. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge refused to list the run's jobs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The repository isn't on your board, or no scheduled run of the workflow is listed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge is limiting requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The stored runs or settings could not be read. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The run's jobs could not be read. */
             502: {
                 headers: {
                     [name: string]: unknown;
