@@ -2563,6 +2563,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scheduled-workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every scheduled workflow with its last and next run
+         * @description Every workflow with a schedule on the default branch of a tracked
+         *     repository, on both forges, with or without a webhook. A repository
+         *     ignored for pull requests, or no longer tracked, is left out.
+         *
+         *     The server collects this in the background, within each forge's request
+         *     budget, so this request never reads a forge. A workflow that was deleted
+         *     drops out on the next read. A repository with no scheduled workflow is
+         *     not listed again until its default branch moves, or after an hour where
+         *     the forge doesn't say which commit that is.
+         *
+         *     `nextRunAt` is worked out from the cron lines. Neither forge gives it,
+         *     and a forge may start a run late or skip it.
+         *
+         *     On Forgejo the last run is looked for among the workflow's newest 150
+         *     runs. An older one is reported as `outOfReach`.
+         */
+        get: operations["getScheduledWorkflows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checks/scheduled-run": {
         parameters: {
             query?: never;
@@ -8160,6 +8194,111 @@ export interface components {
             /** @description Why `jobs` is empty, as a sentence a person can read. Absent otherwise. */
             reason?: string;
         };
+        ScheduledWorkflows: {
+            /** @description Ordered by forge, repository and file name. */
+            workflows: components["schemas"]["ScheduledWorkflow"][];
+            /**
+             * @description The tracked repositories whose workflows the newest try could not
+             *     list, or has not come to yet. One with a `readAt` keeps the
+             *     workflows of that read in `workflows`; one without may have any
+             *     number of them.
+             */
+            unread: components["schemas"]["UnreadScheduleRepository"][];
+        };
+        UnreadScheduleRepository: {
+            forge: components["schemas"]["Forge"];
+            fullName: string;
+            reason: components["schemas"]["ScheduleReason"];
+            /**
+             * Format: date-time
+             * @description When its workflows were last listed, null if never.
+             */
+            readAt: string | null;
+        };
+        /**
+         * @description Why something isn't known: not read yet, the request budget is spent,
+         *     the read failed, or the run is further back than the server looks.
+         * @enum {string}
+         */
+        ScheduleReason: "notReadYet" | "budget" | "failed" | "outOfReach";
+        ScheduledWorkflow: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo". */
+            fullName: string;
+            /** @description The workflow's file name, such as "nightly.yml". */
+            workflow: string;
+            /** @description The workflow's name, or its file name when it has none. */
+            name: string;
+            /** @description The workflow's page on the forge. */
+            url: string;
+            /** @description The cron lines, as written, in the file's order. At most 20. */
+            schedules: components["schemas"]["ScheduleLine"][];
+            /**
+             * @description Whether the forge runs it. GitHub turns a workflow off after a
+             *     stretch of inactivity, by hand, or in a fork. Forgejo's API has no
+             *     workflow state, so it is `unknown` there.
+             * @enum {string}
+             */
+            state: "active" | "disabledInactivity" | "disabledManually" | "disabledFork" | "unknown";
+            /** @description True when the workflow can also be run by hand. */
+            dispatchable: boolean;
+            /**
+             * Format: date-time
+             * @description When the server first saw the workflow with these cron lines, or saw
+             *     it turned back on. A time due before this says nothing.
+             */
+            since: string;
+            /**
+             * Format: date-time
+             * @description The earliest time any line is next due. Null when the workflow is
+             *     turned off, when a line can't be read, or when every line runs on
+             *     an interval. An interval line among others is left out of it.
+             */
+            nextRunAt: string | null;
+            /**
+             * @description `run`: `lastRun` is the newest scheduled run. `none`: there is none.
+             *     `unknown`: it could not be read, see `lastRunReason`; a `lastRun`
+             *     beside it is from the read at `lastRunReadAt`.
+             * @enum {string}
+             */
+            lastRunStatus: "run" | "none" | "unknown";
+            lastRunReason?: components["schemas"]["ScheduleReason"];
+            /**
+             * Format: date-time
+             * @description When the last run was last read, null if never.
+             */
+            lastRunReadAt: string | null;
+            lastRun: components["schemas"]["ScheduleRun"] | null;
+            /**
+             * Format: date-time
+             * @description When the streak of failures began, while `lastRun` failed. Null
+             *     otherwise, or when the server didn't see it start.
+             */
+            failingSince: string | null;
+        };
+        ScheduleLine: {
+            cron: string;
+            /** @description The IANA time zone the line names. Absent means UTC. */
+            timezone?: string;
+            /**
+             * @description Why the line's next time can't be given: it can't be read, or it
+             *     is a Forgejo `@every` interval. Absent otherwise.
+             */
+            error?: string;
+        };
+        ScheduleRun: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            status: "queued" | "running" | "awaitingApproval" | "success" | "failure" | "cancelled" | "skipped" | "other";
+            /** @description The run's page on the forge. */
+            url: string;
+            commit: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
         /** @description A scheduled workflow whose newest finished run failed. */
         ScheduledFailure: {
             /**
@@ -13442,6 +13581,44 @@ export interface operations {
             };
             /** @description No valid session cookie was presented. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getScheduledWorkflows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scheduled workflows, and the repositories that could not be read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledWorkflows"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The stored workflows or settings could not be read. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
