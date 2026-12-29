@@ -2072,6 +2072,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/milestones/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close one milestone, on the signed-in user's behalf
+         * @description Closes the named milestone on the forge. Only its state changes: the title,
+         *     description and due date stay. Its open issues stay open and stay in the
+         *     milestone, so a caller that wants to warn first reads `openCount` from
+         *     `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+         *
+         *     Once the forge accepts, the milestones list shows the new state at once and
+         *     the change is pushed to open pages.
+         *
+         *     It needs write access: on GitHub the Issues or Pull requests permission set
+         *     to Read and write, on Forgejo the `write:issue` scope. Without it this
+         *     answers 403 with an `ActionError` whose `code` is `permission` and whose
+         *     `message` names what to add.
+         */
+        post: operations["closeMilestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/milestones/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen one closed milestone, on the signed-in user's behalf
+         * @description Reopens the named milestone: the undo for close. Only its state changes.
+         *     Reopening one that is already open is not refused.
+         *
+         *     It needs the same access as closing, and a refusal is an `ActionError` in
+         *     the same way.
+         */
+        post: operations["reopenMilestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/milestones": {
         parameters: {
             query?: never;
@@ -4192,6 +4247,14 @@ export interface components {
              * @enum {string}
              */
             reason?: "fork" | "default_branch" | "protected" | "in_use" | "unsupported";
+        };
+        /** @description Which milestone to act on. */
+        MilestoneActionRequest: {
+            forge: components["schemas"]["Forge"];
+            /** @description "owner/repo", matching a milestone's repo from GET /api/v1/milestones. */
+            fullName: string;
+            /** @description The milestone's number from GET /api/v1/milestones. On Forgejo this is its id. */
+            number: number;
         };
         /** @description Which issue to act on. */
         IssueActionRequest: {
@@ -12489,6 +12552,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    closeMilestone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestoneActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Closed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `number` wasn't a positive integer, no credentials are saved for that forge, or that forge's client doesn't support closing milestones at all. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rejected the request as unauthorized: the connection lacks write access. `code` is `permission`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge reported the repo or milestone doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+        };
+    };
+    reopenMilestone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestoneActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Reopened. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `number` wasn't a positive integer, no credentials are saved for that forge, or that forge's client doesn't support reopening milestones at all. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge rejected the request as unauthorized: the connection lacks write access. `code` is `permission`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge reported the repo or milestone doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
+                };
+            };
+            /** @description The forge was unreachable, or answered with something this app couldn't classify more specifically. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionError"];
                 };
             };
         };
