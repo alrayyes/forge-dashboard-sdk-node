@@ -4866,7 +4866,8 @@ export interface components {
              * @description The same fact as `PullRequest.queuedOnly`, so a pill can say a
              *     pipeline waits for a runner without opening the pull request: true
              *     when `ci` reads `pending`, no check runs, and every unfinished
-             *     check is known to be queued. False when anything runs, when a run
+             *     check is known to be queued, whether or not some have finished.
+             *     False when anything runs or has failed, when a run
              *     is held for approval, and when the forge does not say which waits
              *     are queued. `ci` is unchanged beside it. Always sent; a client that
              *     may talk to an older server reads a missing one as false.
@@ -6370,12 +6371,12 @@ export interface components {
             ci: components["schemas"]["CIStatus"];
             checks: components["schemas"]["CheckCounts"];
             /**
-             * @description True when the pipeline is waiting for a runner and nothing has
-             *     started: `ci` reads `pending`, no check is running, every check that has
+             * @description True when the pipeline is only waiting for a runner, whether or not
+             *     some checks have finished: `ci` reads `pending`, no check is running, every check that has
              *     not finished is known to be queued (`checks.queued` equals
              *     `checks.waiting`, and is above 0), and none is held for approval or
-             *     ungradable. Only skipped checks may sit beside the queued
-             *     ones. False when anything runs, when a workflow is held for
+             *     ungradable. Passed and skipped checks may sit beside the queued
+             *     ones. False when anything runs or has failed, when a workflow is held for
              *     approval (`awaitingWorkflowApproval`, `checks.held`), and when the
              *     forge does not say which waiting checks are queued, as with a
              *     pending commit status. It is a fact beside `ci`, not a new value of
@@ -7752,7 +7753,8 @@ export interface components {
          *     `behindBase` and `inConflict` are not parts of `total`. They are facts
          *     about the same pull requests, so a client can mark the group that holds
          *     one. A draft, a hidden pull request and an empty one (behind only) are
-         *     counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+         *     counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+         *     out when zero.
          */
         NavPullRequestCount: {
             /** @description How many pull requests are in the group. */
@@ -7763,10 +7765,15 @@ export interface components {
              */
             running: number;
             /**
-             * @description How many of them have pending CI whose checks all wait for a
-             *     runner (`queuedOnly`).
+             * @description How many of them have pending CI that only waits for a runner
+             *     (`queuedOnly`).
              */
             queued: number;
+            /**
+             * @description How many of the `queued` ones have a check already passed.
+             *     Not a part of `total`. Left out when there are none.
+             */
+            queuedStarted?: number;
             /**
              * @description How many of them have failing CI. A pull request whose only
              *     failure is workflow runs held until someone approves them
@@ -8225,12 +8232,12 @@ export interface components {
             runUrl: string;
             checks: components["schemas"]["CheckCounts"];
             /**
-             * @description True when the pipeline is waiting for a runner and nothing has
-             *     started: `status` reads "running", no check is running, every check
+             * @description True when the pipeline is only waiting for a runner, whether or not
+             *     some checks have finished: `status` reads "running", no check is running, every check
              *     that has not finished is known to be queued (`checks.queued` equals
              *     `checks.waiting`, and is above 0), and none is held for approval or
-             *     ungradable. Only skipped checks may sit beside the queued
-             *     ones. False when anything runs, when a workflow is held for
+             *     ungradable. Passed and skipped checks may sit beside the queued
+             *     ones. False when anything runs or has failed, when a workflow is held for
              *     approval (`status` reads "awaiting_approval", or `checks.held` is above 0), and when the
              *     forge does not say which waiting checks are queued, as with a
              *     pending commit status. It is a fact beside `status`, not a new value of
