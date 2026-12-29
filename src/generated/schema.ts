@@ -2612,7 +2612,8 @@ export interface paths {
          *     ignored for pull requests, or no longer tracked, is left out.
          *
          *     The server collects this in the background, within each forge's request
-         *     budget, so this request never reads a forge. A workflow that was deleted
+         *     budget, so this request reads no repository from a forge. A GitHub App
+         *     installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
          *     drops out on the next read. A repository with no scheduled workflow is
          *     not listed again until its default branch moves, or after an hour where
          *     the forge doesn't say which commit that is.
@@ -8415,6 +8416,36 @@ export interface components {
              *     whether a workflow is turned off, so a missed one there may be.
              */
             missed: components["schemas"]["MissedSchedule"] | null;
+            /**
+             * @description Whether to offer a run by hand, with `POST /api/v1/workflows/run`.
+             *     Set when `missed` is set, or `lastRunStatus` is `none`. Null
+             *     otherwise.
+             */
+            runByHand: components["schemas"]["RunByHand"] | null;
+            /**
+             * @description The newest run started by hand (the `workflow_dispatch` event) since
+             *     `missed.firstDueAt`, or since `since` when no schedule has run it.
+             *     It doesn't end a miss: only a scheduled run does. It is collected in
+             *     the background like `lastRun`, so a run just started shows up to
+             *     five minutes later. Null when there is none, and whenever
+             *     `runByHand` is null. A turned off workflow has none. On Forgejo it
+             *     is looked for among the workflow's newest 150 runs.
+             */
+            lastRunByHand: components["schemas"]["ScheduleRun"] | null;
+        };
+        RunByHand: {
+            /**
+             * @description True when the workflow has a `workflow_dispatch` trigger, is turned
+             *     on, and nothing known says this connection may not start it.
+             */
+            available: boolean;
+            /**
+             * @description Why not. Absent when `available`.
+             * @enum {string}
+             */
+            code?: "no_dispatch" | "workflow_disabled" | "permission";
+            /** @description The same as a sentence a person can read. Absent when `available`. */
+            reason?: string;
         };
         MissedSchedule: {
             /**
