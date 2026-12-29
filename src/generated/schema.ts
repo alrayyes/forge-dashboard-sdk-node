@@ -14468,7 +14468,7 @@ export interface operations {
                 forge: components["schemas"]["Forge"];
                 /** @description "owner/repo" of the repository the workflow is in. */
                 fullName: string;
-                /** @description Matching a ScheduledWorkflow.file. */
+                /** @description Matching a ScheduledWorkflow.workflow. */
                 workflow: string;
             };
             header?: never;
