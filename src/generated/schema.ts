@@ -6214,6 +6214,8 @@ export interface components {
             notificationMarks?: boolean;
             /** @description Whether accounts on this forge can have a monthly Actions allowance, so that `GET /api/v1/actions-allowance` may answer with one. A client holds a place for it while it reads only when a connected forge says `true`. Optional so a client written before it still reads the object; the server always sends it. */
             actionsAllowance?: boolean;
+            /** @description Whether this forge records deployments to environments, which a repository's row in `mainBranches` then lists in `environments`. A client offers its view of environments only when a connected forge says `true`, even while none has one. Optional so a client written before it still reads the object; the server always sends it. */
+            deployments?: boolean;
             /** @description Whether the forge counts requests. `limited` means it does and reports a budget in `rateLimits`; a `limited` forge with no budget in `rateLimits` has not reported one, and a client says so. `unlimited` means the forge has no request limit, so there is never a budget to report and a client says it has no limit. `unreported` means the server has no answer for this forge, which is not the same as `unlimited`; a client says nothing was reported. A client treats a value it doesn't know like `unreported` and doesn't guess from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it. */
             rateLimitKind?: string;
             /**
