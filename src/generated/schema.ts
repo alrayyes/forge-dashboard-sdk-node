@@ -1899,6 +1899,9 @@ export interface paths {
          *     since the last read, so this request never reads a forge. An issue
          *     that closed again after a reopen carries its latest close. An issue
          *     that is open again is gone from the list until it closes once more.
+         *     One GitHub says was deleted or transferred is gone too. Forgejo sends
+         *     no delivery for a deleted issue, so one stays until it ages out or the
+         *     server restarts.
          *     Anything that closed more than `windowDays` days ago is dropped.
          *
          *     `closeReason` says why an issue closed. GitHub reports `completed` or
@@ -1941,7 +1944,9 @@ export interface paths {
          *     The list is kept by the server. It grows from `closed` webhook
          *     deliveries, and by reading only what changed since the last read, so
          *     this request never reads a forge. One that is open again is gone from
-         *     the list until it closes once more. Anything that closed more than
+         *     the list until it closes once more. Forgejo sends no delivery for a
+         *     deleted pull request, so one stays until it ages out or the server
+         *     restarts. Anything that closed more than
          *     `windowDays` days ago is dropped. A repository ignored for pull
          *     requests, or no longer listed by the dashboard, is left out.
          *
@@ -2146,9 +2151,10 @@ export interface paths {
          *
          *     The server keeps the list. It reads each repository's milestones from
          *     the forge once, then keeps them current, so this request never reads a
-         *     forge. GitHub sends a webhook for a milestone created, edited, closed,
-         *     reopened or deleted, which is applied as it arrives, and for the issues
-         *     in it, which moves the counts after a short delay. Forgejo has no
+         *     forge. A delivery can be lost, so a GitHub repository is also read
+         *     again every six hours. GitHub sends a webhook for a milestone created,
+         *     edited, closed, reopened or deleted, which is applied as it arrives,
+         *     and for the issues in it, which moves the counts after a short delay. Forgejo has no
          *     webhook for a milestone itself, only for an issue or pull request
          *     gaining or losing one. Any issue or pull request event of a Forgejo
          *     repository, and a milestone event, marks its list stale, and the list
@@ -2196,10 +2202,10 @@ export interface paths {
          *
          *     The server keeps the list. It reads each repository's releases from the
          *     forge once, then follows the forge's webhooks, so this request never
-         *     reads a forge. A Forgejo repository is also read again after each full
-         *     catch-up, which picks up a release published while no delivery could
-         *     arrive; a GitHub one is not. `summary` is the first line of text in the notes,
-         *     without Markdown marks; the notes themselves come from
+         *     reads a forge. A delivery can be lost, so a GitHub repository is also
+         *     read again every six hours, and a Forgejo one after each full
+         *     catch-up. `summary` is the first line of text in the notes, without
+         *     Markdown marks; the notes themselves come from
          *     GET /api/v1/releases/details.
          *
          *     `latest` marks each repository's newest published release that isn't a
