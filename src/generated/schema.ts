@@ -8610,6 +8610,12 @@ export interface components {
              */
             lastRunAt: string | null;
             /**
+             * @description The forge's page for the last scheduled run that started, the
+             *     `lastRun.url` of GET /api/v1/scheduled-workflows. Null when there
+             *     never was one.
+             */
+            lastRunUrl: string | null;
+            /**
              * Format: date-time
              * @description The oldest due time no run started for.
              */
