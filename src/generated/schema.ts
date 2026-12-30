@@ -2695,6 +2695,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checks/deployment-run/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every job of the run behind a deployment, on demand
+         * @description Every job of one Actions run that deployed to an environment: passed,
+         *     failed, running, waiting and skipped, each as a `Check`. `runId` is
+         *     the `runId` of a deployment on one of the repository's environments
+         *     in `/api/v1/main-branches`. Any other run answers 404 without asking
+         *     the forge.
+         *
+         *     These are the jobs of the run's newest attempt. A failed job names its
+         *     failed step, and the first few failed jobs carry a log excerpt. A run
+         *     with no jobs, a run whose jobs are gone and a run with more jobs than
+         *     can be read answer 200 with an empty list and a `reason`.
+         *
+         *     A finished run is kept for up to ten minutes, so opening it again asks
+         *     the forge nothing. Rerunning the default branch here forgets what was
+         *     kept.
+         */
+        get: operations["getDeploymentRunChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checks/scheduled-run/checks": {
         parameters: {
             query?: never;
@@ -8366,6 +8399,20 @@ export interface components {
             completedAt?: string;
             /** @description Which attempt of the run or job this is. Absent when the forge didn't say. */
             attempt?: number;
+        };
+        DeploymentRunChecks: {
+            checks: components["schemas"]["Check"][];
+            /** @description The run, as the deployment names it. */
+            run: {
+                /** Format: int64 */
+                id: number;
+                /** @description The run's page on the forge. */
+                url: string;
+                /** @description The full sha the run deployed. */
+                commit: string;
+            };
+            /** @description Why checks is empty. Absent when it isn't. */
+            reason?: string;
         };
         ScheduledRunChecks: {
             checks: components["schemas"]["Check"][];
@@ -14467,6 +14514,104 @@ export interface operations {
                 };
             };
             /** @description Your repositories aren't loaded yet. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDeploymentRunChecks: {
+        parameters: {
+            query: {
+                forge: components["schemas"]["Forge"];
+                /** @description "owner/repo" of the repository that deployed. */
+                fullName: string;
+                /** @description Matching an EnvironmentDeployment.runId. */
+                runId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run and its jobs, or why there are none to list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentRunChecks"];
+                };
+            };
+            /** @description A missing or malformed parameter, no credentials saved for the forge, or a forge that can't list jobs. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session cookie or token was presented. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge refused to list the run's jobs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The repository isn't on your board, or none of its environments shows that run. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge is limiting requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The settings could not be read. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The forge could not be read. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Your repositories aren't loaded yet; retry shortly. */
             503: {
                 headers: {
                     [name: string]: unknown;
