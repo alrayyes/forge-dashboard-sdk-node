@@ -8549,13 +8549,17 @@ export interface components {
              */
             runByHand: components["schemas"]["RunByHand"] | null;
             /**
-             * @description The newest run started by hand (the `workflow_dispatch` event) since
+             * @description The newest run started by hand (the `workflow_dispatch` event) on the
+             *     default branch. With `runByHand` set, it is one since
              *     `missed.firstDueAt`, or since `since` when no schedule has run it.
-             *     It doesn't end a miss: only a scheduled run does. It is collected in
-             *     the background like `lastRun`, so a run just started shows up to
-             *     five minutes later. Null when there is none, and whenever
-             *     `runByHand` is null. A turned off workflow has none. On Forgejo it
-             *     is looked for among the workflow's newest 150 runs.
+             *     When there is none and the last scheduled run failed, it is one
+             *     since that failure, so one started before `missed.firstDueAt` is
+             *     of the failure and not the miss. On any other row it is one made
+             *     since the workflow's scheduled run failed. It ends neither a miss
+             *     nor a failure: only a scheduled run does, or for a failure a rerun.
+             *     It is collected in the background like `lastRun`, so a run just
+             *     started shows up to five minutes later. Null when there is none. On
+             *     Forgejo it is looked for among the workflow's newest 150 runs.
              */
             lastRunByHand: components["schemas"]["ScheduleRun"] | null;
         };
@@ -8612,6 +8616,11 @@ export interface components {
             startedAt: string | null;
             /** Format: date-time */
             finishedAt: string | null;
+            /**
+             * @description The branch a run by hand ran on, always the default branch. Set on
+             *     `lastRunByHand` only.
+             */
+            branch?: string;
         };
         /** @description A scheduled workflow whose newest finished run failed. */
         ScheduledFailure: {
@@ -8646,6 +8655,15 @@ export interface components {
              * @description When the run finished, or null when the forge didn't say.
              */
             finishedAt: string | null;
+            /**
+             * @description The newest run started by hand (the `workflow_dispatch` event) on
+             *     the default branch since this run finished, or since a newer
+             *     failure of the workflow. A passing one doesn't clear the failure: only a scheduled run or a rerun does. It is
+             *     collected in the background, so it shows up to five minutes later.
+             *     Null when there is none, or `finishedAt` is null. On Forgejo it is
+             *     looked for among the workflow's newest 150 runs.
+             */
+            lastRunByHand: components["schemas"]["ScheduleRun"] | null;
             rerun?: components["schemas"]["ScheduledRerun"];
         };
         /**
@@ -8710,8 +8728,8 @@ export interface components {
              */
             runByHand: components["schemas"]["RunByHand"];
             /**
-             * @description The newest run started by hand since `firstDueAt`, the
-             *     `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
+             * @description The newest run started by hand on the default branch since
+             *     `firstDueAt`, the `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
              *     started shows up to five minutes later. Null when there is none. It
              *     doesn't end the miss.
              */
