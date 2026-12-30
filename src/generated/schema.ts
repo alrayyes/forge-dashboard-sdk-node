@@ -8469,7 +8469,9 @@ export interface components {
              */
             rerun: components["schemas"]["ScheduledRerun"] | null;
             /**
-             * @description Set when a run that was due more than two hours ago never started,
+             * @description Set when a run that was due more than 24 hours ago on GitHub (which
+             *     starts scheduled runs hours late), or two hours on Forgejo, never
+             *     started,
              *     as of `lastRunReadAt`. Due times since the last scheduled run was
              *     made are counted, and none before `since`. A run started by hand,
              *     or a rerun, changes nothing. Null otherwise, and always null when
