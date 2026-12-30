@@ -8134,7 +8134,7 @@ export interface components {
              *     and default branch with an `approval` is one line, drafts too.
              */
             total: number;
-            /** @description The open lines that report something broken or exposed, or a run held up until you approve it. A forge notification and an access token running out only warn. */
+            /** @description The open lines that report something broken or exposed. A forge notification, an access token running out, a missed scheduled run, an inactive schedule and a run waiting for approval only warn: they count in `total` and not here. */
             urgent: number;
             /**
              * @description The lists that could not be read in full. Their last lines are still
