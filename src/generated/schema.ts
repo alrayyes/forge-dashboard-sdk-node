@@ -8647,6 +8647,13 @@ export interface components {
              *     the inputs the run takes.
              */
             runByHand: components["schemas"]["RunByHand"];
+            /**
+             * @description The newest run started by hand since `firstDueAt`, the
+             *     `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
+             *     started shows up to five minutes later. Null when there is none. It
+             *     doesn't end the miss.
+             */
+            lastRunByHand: components["schemas"]["ScheduleRun"] | null;
         };
         /**
          * @description A scheduled workflow GitHub turned off because its repository saw no
