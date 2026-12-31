@@ -8573,6 +8573,8 @@ export interface components {
              *     of the failure and not the miss. On any other row it is one made
              *     since the workflow's scheduled run failed. It ends neither a miss
              *     nor a failure: only a scheduled run does, or for a failure a rerun.
+             *     A passing one since `missed.firstDueAt` takes the workflow off
+             *     `missedSchedules` on GET /api/v1/main-branches.
              *     It is collected in the background like `lastRun`, so a run just
              *     started shows up to five minutes later. Null when there is none. On
              *     Forgejo it is looked for among the workflow's newest 150 runs.
@@ -8684,7 +8686,10 @@ export interface components {
         };
         /**
          * @description A scheduled workflow that has stopped starting runs: the same finding as
-         *     `missed` on GET /api/v1/scheduled-workflows. No notification is sent.
+         *     `missed` on GET /api/v1/scheduled-workflows. One is left out, and out
+         *     of the needs-you counts, once the newest run by hand on the default
+         *     branch since `firstDueAt` has passed, though the schedule still hasn't
+         *     fired. No notification is sent.
          */
         MissedScheduledRun: {
             /** @description The workflow's file name, such as "nightly.yml". */
@@ -8747,7 +8752,7 @@ export interface components {
              * @description The newest run started by hand on the default branch since
              *     `firstDueAt`, the `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
              *     started shows up to five minutes later. Null when there is none. It
-             *     doesn't end the miss.
+             *     doesn't end the miss. A passing one takes the line off this list.
              */
             lastRunByHand: components["schemas"]["ScheduleRun"] | null;
         };
@@ -8912,7 +8917,8 @@ export interface components {
              * @description Each scheduled workflow of the repository that has stopped starting
              *     runs, ordered by workflow. It goes by the last read of the
              *     workflow's newest scheduled run, so it costs no forge request of its
-             *     own. Absent when there are none.
+             *     own. One whose newest run by hand since the miss passed is left out.
+             *     Absent when there are none.
              */
             missedSchedules?: components["schemas"]["MissedScheduledRun"][];
             /**
