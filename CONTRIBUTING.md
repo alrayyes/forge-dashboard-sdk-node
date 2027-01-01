@@ -112,7 +112,8 @@ is expected, not a bug to work around:
 
 - `RELEASE_TOKEN` -- a real-identity PAT `.github/workflows/release.yml`
   and `regenerate.yml` need (a `GITHUB_TOKEN`-authored PR can't self-merge
-  and its checks can come back empty -- see either workflow's own comment).
+  and its checks can come back empty -- see either workflow's own comment). `dependabot-auto-merge.yml` needs it too,
+  so that its merge starts the workflows on `main`.
 - `NPM_TOKEN` -- an npmjs.org automation token `release.yml`'s `publish`
   job needs to actually publish. The GitHub Packages publish in the same
   job needs no separate token (`GITHUB_TOKEN` already covers it).
