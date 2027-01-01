@@ -2432,7 +2432,9 @@ export interface paths {
          *
          *     The server collects this in the background, within each forge's request
          *     budget, so this request reads no repository from a forge. A GitHub App
-         *     installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
+         *     installation's permissions may be asked for, to fill `runByHand`. A
+         *     read carrying `X-Background-Read` asks for none, and says a run by
+         *     hand is available without that check. A workflow that was deleted
          *     drops out on the next read. A repository with no scheduled workflow is
          *     not listed again until its default branch moves, or after an hour where
          *     the forge doesn't say which commit that is.
@@ -13914,7 +13916,15 @@ export interface operations {
     getScheduledWorkflows: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Any value says the read is the page's own timed refresh of its data,
+                 *     not something a person asked for. Such a read does not count as use
+                 *     of the dashboard, so a tab nobody is looking at cannot keep the
+                 *     scheduled refresh running by polling.
+                 */
+                "X-Background-Read"?: components["parameters"]["HeaderBackgroundRead"];
+            };
             path?: never;
             cookie?: never;
         };
