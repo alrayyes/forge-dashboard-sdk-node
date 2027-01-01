@@ -10,8 +10,8 @@ on:
     types: [openapi-spec-updated]
   # These two only bring an open regeneration pull request that fell behind
   # main up to date (scripts/regeneration-needed.sh); they never open one.
-  # The schedule covers merges made with GITHUB_TOKEN (Dependabot's), which
-  # fire no push event, and a pull request opened already behind.
+  # The schedule covers what no push reports, such as a pull request opened
+  # already behind.
   push:
     branches: [main]
   schedule:
