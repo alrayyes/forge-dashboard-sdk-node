@@ -6101,6 +6101,16 @@ export interface components {
             differed: number;
             /** @description The fields that differed, ordered by name. Empty when none did. */
             differedFields: components["schemas"]["WebhookFactFieldDifference"][];
+            /** @description Of kind `push` only: pushes compared with a pull request's head, one per push. Trust in marking by head rests on these alone. Absent until one was compared. */
+            pullRequestHeads?: components["schemas"]["WebhookFactSubsetCount"];
+            /** @description The same for pushes compared with a pull request's base commit. */
+            pullRequestBases?: components["schemas"]["WebhookFactSubsetCount"];
+        };
+        WebhookFactSubsetCount: {
+            /** @description Comparisons where the read said what the fact said. */
+            agreed: number;
+            /** @description Comparisons where it did not. */
+            differed: number;
         };
         WebhookFactFieldDifference: {
             /** @description What was compared. Open-ended; today `commit`, `release`, `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`, `verdict`, `lastCommentAt`, `updatedAt`, `status`, `conclusion`, `commentIds`, `commentCount` and `commentBody`. */
