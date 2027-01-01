@@ -596,7 +596,12 @@ export interface paths {
          *     off leaves both as they were. Drafts, release-please pull requests,
          *     ignored repositories and Dependabot pull requests without commands are
          *     still left alone. Turning it on starts a pass at once, without waiting
-         *     for the next refresh. A covered pull request says `page` in
+         *     for the next refresh. Turning `bots` on answers with what it found
+         *     behind. A Dependabot pull request asked to rebase an hour or more ago
+         *     with nothing pushed since, or one Dependabot has pushed to that is
+         *     still behind, is asked once more; a refresh or a webhook never asks
+         *     again. One with a Dependabot request still pending is counted as
+         *     waiting and is not asked. A covered pull request says `page` in
          *     `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
          *     settings. Both start off. Idempotent.
          */
@@ -6538,6 +6543,14 @@ export interface components {
              */
             stackChildren: number[];
             /**
+             * Format: date-time
+             * @description When the auto-update pass last asked Dependabot to rebase this pull
+             *     request. Present while it is still behind and nothing has been
+             *     pushed since. Held in memory per account: a server restart forgets
+             *     it.
+             */
+            autoRebaseRequestedAt?: string;
+            /**
              * @description A Dependabot or Renovate rebase asked for through this app and not
              *     settled yet, or null. The server keeps it, so a reload during the
              *     wait still shows it, and moves it along on every snapshot that
@@ -7169,6 +7182,18 @@ export interface components {
             code?: string;
             /** @description Only on `skipped` and `failed`. Plain words safe to show a person. */
             message?: string;
+        };
+        /**
+         * @description What turning the `bots` page on found behind its base branch. All zero
+         *     when nothing is.
+         */
+        PageAutoUpdateOutcome: {
+            /** @description Pull requests asked to rebase, or updated, now. */
+            asked: number;
+            /** @description Pull requests asked already and not pushed yet. */
+            waiting: number;
+            /** @description Pull requests whose branch update failed and is not due to be tried again yet. */
+            failed: number;
         };
         BotRequest: {
             /** @enum {string} */
@@ -10305,7 +10330,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The setting is saved. */
+            /** @description The `bots` setting is saved and on. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAutoUpdateOutcome"];
+                };
+            };
+            /** @description The setting is saved, for any other page or when turned off. */
             204: {
                 headers: {
                     [name: string]: unknown;
