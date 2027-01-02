@@ -6956,8 +6956,9 @@ export interface components {
             greenBehindBase: boolean;
             /**
              * @description True when this pull request is in its page's `behindBase` nav
-             *     count: behind its base branch with something left to merge, CI not
-             *     failing, not a draft, not hidden. Always present.
+             *     count: behind its base branch with something left to merge, not in
+             *     conflict with it, CI not failing, not a draft, not hidden. Always
+             *     present.
              */
             navBehind: boolean;
             /**
@@ -7910,9 +7911,10 @@ export interface components {
             awaitingApproval: number;
             /**
              * @description How many of them are behind their base branch with something left
-             *     to merge (`outOfDate`) and have CI that is not failing. Any kind of
-             *     pull request counts, on every page. Not a part of `total`: it is
-             *     the sum of the pull requests' `navBehind`.
+             *     to merge (`outOfDate`), are not in conflict with it and have CI
+             *     that is not failing. Any kind of pull request counts, on every
+             *     page. A conflicting one is in `inConflict` only. Not a part of
+             *     `total`: it is the sum of the pull requests' `navBehind`.
              */
             behindBase: number;
             /**
