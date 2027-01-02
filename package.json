@@ -44,10 +44,10 @@
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "@hughescr/stryker-bun-runner": "1.8.3",
+    "@hughescr/stryker-bun-runner": "1.9.0",
     "@stryker-mutator/api": "10.2.0",
     "@stryker-mutator/core": "10.2.0",
     "@stryker-mutator/typescript-checker": "10.2.0",
@@ -56,7 +56,7 @@
     "knip": "6.58.0",
     "lefthook": "2.3.3",
     "openapi-typescript": "7.13.0",
-    "sort-package-json": "4.2.0",
+    "sort-package-json": "4.2.1",
     "typedoc": "0.28.20",
     "typescript": "6.0.3"
   },
