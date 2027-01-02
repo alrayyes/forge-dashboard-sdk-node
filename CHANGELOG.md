@@ -1,5 +1,12 @@
 # Changelog
 
+## [61.5.1](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v61.5.0...v61.5.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* bump the npm-minor-patch group across 1 directory with 3 updates ([#1219](https://github.com/alrayyes/forge-dashboard-sdk-node/issues/1219)) ([9131dc7](https://github.com/alrayyes/forge-dashboard-sdk-node/commit/9131dc7bb49bff18ba4a202f9d01b18779af6d3d))
+
 ## [61.5.0](https://github.com/alrayyes/forge-dashboard-sdk-node/compare/v61.4.0...v61.5.0) (2027-01-02)
 
 
